@@ -275,8 +275,8 @@ export async function connectGoogle(forceSelectAccount = true) {
       }
     }
     // Solo autenticación básica (sin permisos de Drive aún)
-    // Usamos Promise.race para asegurar que siempre se resuelva, incluso si el popup
-    // se bloquea silenciosamente y el callback nunca llega.
+    // El timeout lo gestiona requestAccessToken (60s): si el popup tarda más que eso
+    // se rechaza, pero no cortamos antes un login que el usuario aún está completando.
     console.log("[GoogleSync] Llamando a requestAccessToken con scopes básicos:", GOOGLE_SCOPES_BASIC);
 
     // Forzamos prompt: select_account para que GIS muestre el selector de cuentas
@@ -287,12 +287,7 @@ export async function connectGoogle(forceSelectAccount = true) {
     for (let attempt = googleLoginRetryCount; attempt < MAX_GOOGLE_LOGIN_RETRIES; attempt++) {
       googleLoginRetryCount = attempt + 1; // Actualizar contador para próxima vez
 
-      await Promise.race([
-        requestAccessToken(GOOGLE_SCOPES_BASIC, prompt),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("POPUP_TIMEOUT")), 20000)
-        ),
-      ]);
+      await requestAccessToken(GOOGLE_SCOPES_BASIC, prompt);
 
       // Si llegamos aquí, el login fue exitoso
       await fetchAccountProfile();
@@ -320,8 +315,8 @@ export async function connectGoogle(forceSelectAccount = true) {
 
   } catch (error) {
     console.error("Error conectando con Google:", error);
-    if (error.message === "GOOGLE_TIMEOUT" || error.message === "POPUP_TIMEOUT") {
-      googleLoginRetryCount++;
+    if (error.message === "GOOGLE_TIMEOUT") {
+      // El contador ya se incrementa en el bucle antes de cada intento
       let retryMsg;
       if (googleLoginRetryCount === 1) {
         retryMsg = "El navegador bloqueó el popup de Google. Si ves un icono 🔒 en la barra de direcciones, haz clic y selecciona 'Permitir popups'.";
@@ -332,6 +327,10 @@ export async function connectGoogle(forceSelectAccount = true) {
       }
       showToast(retryMsg, "warning");
       // No recursión: el usuario debe pulsar de nuevo el botón
+    } else if (error.message === "popup_closed" || error.message === "access_denied") {
+      // El usuario cerró el popup o canceló: no es un fallo, no consumir reintentos
+      googleLoginRetryCount = 0;
+      showToast("Acceso a Google cancelado.", "info");
     } else {
       showToast(error?.message || "No se pudo conectar con Google.", "error");
     }
@@ -714,11 +713,12 @@ export async function autoPushIfConnected() {
 export async function syncGoogleOnUserScreen(expectedEmail = null) {
   console.log("[GoogleSync] syncGoogleOnUserScreen llamado, expectedEmail:", expectedEmail);
   showGoogleLoading("Conectando con Google…");
-  // Timeout de seguridad: si algo se queda colgado, forzar ocultado del loading tras 30s
+  // Timeout de seguridad: si algo se queda colgado, forzar ocultado del loading tras 70s
+  // (por encima del timeout de 60s del login, para no ocultarlo mientras sigue en curso)
   const safetyTimeout = setTimeout(() => {
-    console.warn("[GoogleSync] Safety timeout: forzando ocultado del loading tras 30s");
+    console.warn("[GoogleSync] Safety timeout: forzando ocultado del loading tras 70s");
     hideGoogleLoading();
-  }, 30000);
+  }, 70000);
   try {
     // Helper para asegurar que el loading se oculte antes de cualquier return
     const finish = () => { hideGoogleLoading(); };
@@ -893,10 +893,12 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
       }
     } finally {
       // Seguro adicional: si por alguna razón el finish anterior no se llamó
+      clearTimeout(safetyTimeout);
       hideGoogleLoading();
     }
   } catch (criticalError) {
     console.error("Error crítico en syncGoogleOnUserScreen:", criticalError);
+    clearTimeout(safetyTimeout);
     hideGoogleLoading();
   }
 }
