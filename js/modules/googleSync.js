@@ -110,13 +110,36 @@ function requestAccessToken(scopes, prompt = "") {
     }
     initTokenClient();
     let settled = false;
+    let sawPopupBlur = false;
+    let focusGraceTimer = null;
+    let timer = null;
+    // GIS no siempre emite callback al cerrar el popup: al abrirlo la ventana pierde
+    // el foco y al cerrarlo lo recupera, así que usamos eso como red de seguridad.
+    const onWindowBlur = () => {
+      sawPopupBlur = true;
+    };
+    const onWindowFocus = () => {
+      if (!sawPopupBlur || settled) return;
+      clearTimeout(focusGraceTimer);
+      focusGraceTimer = setTimeout(() => {
+        if (settled) return;
+        console.warn("[GoogleSync] Popup cerrado sin callback de GIS; cancelando espera");
+        finish(reject, new Error("popup_closed"));
+      }, 1000);
+    };
+    const removePopupWatcher = () => {
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+      clearTimeout(focusGraceTimer);
+    };
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      removePopupWatcher();
       fn(value);
     };
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       console.warn("[GoogleSync] Timeout esperando respuesta de Google (60s). El popup puede estar bloqueado o lento.");
       finish(reject, new Error("GOOGLE_TIMEOUT"));
     }, 60000);
@@ -131,6 +154,8 @@ function requestAccessToken(scopes, prompt = "") {
     };
     console.log(`[GoogleSync] Ejecutando tokenClient.requestAccessToken() con scopes: ${scopes}`);
     showToast(t("toast.googleConnecting"), "info");
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
     try {
       tokenClient.requestAccessToken(scopes ? { scopes, prompt } : { prompt });
       console.log("[GoogleSync] requestAccessToken ejecutado sin excepción");
@@ -328,9 +353,11 @@ export async function connectGoogle(forceSelectAccount = true) {
       showToast(retryMsg, "warning");
       // No recursión: el usuario debe pulsar de nuevo el botón
     } else if (error.message === "popup_closed" || error.message === "access_denied") {
-      // El usuario cerró el popup o canceló: no es un fallo, no consumir reintentos
+      // El usuario cerró el popup o canceló: no es un fallo ni consume reintentos.
+      // Devolvemos "cancelled" para que la pantalla de usuario no muestre error.
       googleLoginRetryCount = 0;
-      showToast("Acceso a Google cancelado.", "info");
+      console.log("[GoogleSync] Login cancelado por el usuario");
+      return "cancelled";
     } else {
       showToast(error?.message || "No se pudo conectar con Google.", "error");
     }
@@ -717,7 +744,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
   // (por encima del timeout de 60s del login, para no ocultarlo mientras sigue en curso)
   const safetyTimeout = setTimeout(() => {
     console.warn("[GoogleSync] Safety timeout: forzando ocultado del loading tras 70s");
-    hideGoogleLoading();
+    forceHideGoogleLoading();
   }, 70000);
   try {
     // Helper para asegurar que el loading se oculte antes de cualquier return
@@ -729,10 +756,13 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           finish();
           return;
         }
-        await connectGoogle();
+        const connectResult = await connectGoogle();
         console.log("[GoogleSync] sync accountEmail:", accountEmail, "token:", !!accessToken);
         if (!accessToken || !accountEmail) {
-          showToast("No se pudo conectar con Google.", "error");
+          // Si el usuario canceló el login, volver a la pantalla inicial sin mostrar error.
+          if (connectResult !== "cancelled") {
+            showToast("No se pudo conectar con Google.", "error");
+          }
           finish();
           return;
         }
@@ -840,6 +870,8 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
         console.error("Error sincronizando Google en pantalla de usuario:", error);
         // Mostrar mensaje más concreto según tipo de error
         if (error.message === "GOOGLE_TIMEOUT") {
+          // Ocultar el overlay mientras se pregunta, para no dejarlo girando detrás del diálogo
+          forceHideGoogleLoading();
           const reintentar = await showConfirm(
             t("googlePopupSlow"),
             "Reintentar", "primary"
@@ -892,14 +924,15 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
         finish();
       }
     } finally {
-      // Seguro adicional: si por alguna razón el finish anterior no se llamó
+      // Seguro adicional: si por alguna razón el finish anterior no se llamó.
+      // Forzamos el ocultado para que un contador desbalanceado no deje el spinner girando.
       clearTimeout(safetyTimeout);
-      hideGoogleLoading();
+      forceHideGoogleLoading();
     }
   } catch (criticalError) {
     console.error("Error crítico en syncGoogleOnUserScreen:", criticalError);
     clearTimeout(safetyTimeout);
-    hideGoogleLoading();
+    forceHideGoogleLoading();
   }
 }
 
@@ -1295,11 +1328,9 @@ export function showGoogleLoading(message = "Procesando…") {
 }
 
 /**
- * Oculta el overlay de carga y restaura el botón de Google.
+ * Aplica el estado "oculto" al overlay y al botón.
  */
-export function hideGoogleLoading() {
-  googleLoadingCount = Math.max(0, googleLoadingCount - 1);
-  if (googleLoadingCount > 0) return;
+function applyGoogleLoadingHidden() {
   const overlay = getGoogleLoadingOverlay();
   const btn = getGoogleBtn();
   const btnText = getGoogleBtnText();
@@ -1309,4 +1340,22 @@ export function hideGoogleLoading() {
     btn.classList.remove("btn-google-loading");
   }
   if (btnText) btnText.style.opacity = "1";
+}
+
+/**
+ * Oculta el overlay de carga y restaura el botón de Google.
+ */
+export function hideGoogleLoading() {
+  googleLoadingCount = Math.max(0, googleLoadingCount - 1);
+  if (googleLoadingCount > 0) return;
+  applyGoogleLoadingHidden();
+}
+
+/**
+ * Oculta el overlay a la fuerza y resetea el contador. Se usa como red de
+ * seguridad para que un showGoogleLoading sin su hide no deje el spinner girando.
+ */
+export function forceHideGoogleLoading() {
+  googleLoadingCount = 0;
+  applyGoogleLoadingHidden();
 }
