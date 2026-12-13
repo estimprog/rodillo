@@ -772,6 +772,19 @@
     transition: color 0.3s ease, border-color 0.3s ease, background 0.3s ease;
 }
 
+/* El indicador ZW de los mandos Zwift Click usa el mismo doble marco que el
+   resto de sensores. currentColor hace que el outline siga el color del estado
+   (verde conectado, naranja conectando, rojo desconectado). */
+.hud-sensor-bar .indicator-icon#indicator-ZWIFT-CLICK {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+.hud-sensor-bar .indicator-icon#indicator-ZWIFT-CLICK:hover,
+.hud-sensor-bar .indicator-icon#indicator-ZWIFT-CLICK:focus-visible {
+    outline-offset: 1px;
+}
+
 .metric-group {
     display: flex;
     align-items: baseline;
