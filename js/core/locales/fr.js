@@ -99,7 +99,7 @@ const fr = {
     downloadSuccess: "Sauvegarde téléchargée avec succès.",
   },
   voice: {
-    automatic: "Automatique (espagnol)",
+    automatic: "Automatique",
     pinganilloConnected: "Pinganillo connecté, prêt à rouler.",
     blockNew: "Nouveau bloc : {{dur}} min à {{watts}} W.",
     blockRecovery: "Récupération, baisse d'intensité.",

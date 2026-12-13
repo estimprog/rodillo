@@ -6,7 +6,7 @@
  */
 
 import * as raceDirector from "./raceDirector.js";
-import { t } from "../core/i18n.js";
+import { t, subscribeLanguageChange } from "../core/i18n.js";
 
 const LANG_PREF_KEY = "rodilloint_language"; // lenguaje futuro de la app
 
@@ -93,6 +93,11 @@ export function initAudioSettings() {
     });
   }
   populateVoiceDropdown();
+  // Mantener traducida la opción "Automático" al cambiar de idioma (sin recargar)
+  subscribeLanguageChange(() => {
+    const first = select?.options?.[0];
+    if (first && first.value === "") first.textContent = t("voice.automatic");
+  });
   window.speechSynthesis?.addEventListener("voiceschanged", () => { populateVoiceDropdown(true); });
   // Retry if voices not loaded yet (Chrome lazy-loads)
   if (raceDirector.getAllVoices().length === 0) {

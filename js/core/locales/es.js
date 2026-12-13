@@ -99,7 +99,7 @@ const es = {
     downloadSuccess: "Backup descargado con éxito.",
   },
   voice: {
-    automatic: "Automático (español)",
+    automatic: "Automático",
     pinganilloConnected: "Pinganillo conectado, listo para rodar.",
     blockNew: "Nuevo bloque: {{dur}} min a {{watts}} W.",
     blockRecovery: "Recuperación, baja ritmo.",
