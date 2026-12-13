@@ -83,9 +83,13 @@ export function setVoiceForLanguage(lang) {
           : ["es-ES", "es"];
   const voice =
     voices.find((v) => wanted.some((l) => (v.lang || "").toLowerCase().startsWith(l))) ||
-    voices[0] ||
     null;
+  // Si no hay voz para ese idioma, no forzamos otra (podría quedarse en español):
+  // se deja en automático y getVoice() decidirá en el momento de hablar.
   setVoice(voice ? voice.name : "");
+  // Mantener el selector de Ajustes en sintonía con la voz efectiva.
+  const select = document.getElementById("sett-pinganillo-voice");
+  if (select) select.value = voice ? voice.name : "";
 }
 
 function updateButtonState() {
