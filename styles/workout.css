@@ -745,17 +745,31 @@
     pointer-events: none;
 }
 
-.hud-sensor-bar .indicator-icon {
+/* Override base.css indicator-icon styles to ensure consistency */
+.hud-sensor-bar .indicator-icon,
+.status-indicator-bar .indicator-icon {
     width: 28px;
     height: 28px;
     font-size: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid var(--glass-border);
     border-radius: 6px;
     box-sizing: border-box;
     background: rgba(0, 0, 0, 0.35);
     display: flex;
     align-items: center;
     justify-content: center;
+    /* Removido transition para evitar parpadeo al cambiar de estado */
+    /* transition: all 0.3s ease; /* original de base.css - causa parpadeo */
+}
+
+/* Mantener transición solo para estados activos/connecting/disconnected via CSS classes */
+.hud-sensor-bar .indicator-icon.active,
+.hud-sensor-bar .indicator-icon.connecting,
+.hud-sensor-bar .indicator-icon.disconnected,
+.status-indicator-bar .indicator-icon.active,
+.status-indicator-bar .indicator-icon.connecting,
+.status-indicator-bar .indicator-icon.disconnected {
+    transition: color 0.3s ease, border-color 0.3s ease, background 0.3s ease;
 }
 
 .metric-group {
