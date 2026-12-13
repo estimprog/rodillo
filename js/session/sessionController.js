@@ -13,6 +13,9 @@ import { getVirtualGearRatio } from "../modules/virtualGears.js";
 import { initWorkoutEngine, tickWorkout } from "../core/workoutEngine.js";
 import { recordHunter } from "../modules/recordHunter.js";
 import { showToast } from "../modules/toast.js";
+import { calculateKilojoulesStep, calculatePhysicsSpeedKph } from "../core/physics.js";
+import { logPhysicsDebug } from "./physicsDebug.js";
+import { saveTelemetryPoint, flushTelemetryBuffer } from "../modules/telemetryStorage.js";
 export function createSessionController({
   state,
   sessionTimer,
@@ -26,11 +29,21 @@ export function createSessionController({
   routeSimulation,
   refreshUpcomingPreview,
   sensorConnections,
-  startTimerInterval,
   setKilojulios,
+  stepSlopeRamp,
+  finishWarmup,
+  finishCooldown,
+  maybeStartCooldown,
+  updateRouteSimulation,
+  syncSlopeDisplayLabels,
+  updateGhostProgress,
+  getLastPowerReceivedAt,
+  getWorkoutPowerSamples,
+  getTelemetry,
 }) {
   let countdownTimer = null;
   let countdownFinishTimer = null;
+  const WHEEL_INACTIVITY_TIMEOUT_MS = 10000;
   let movementWaitTimer = null;
   let sessionSafetyAcknowledged = false;
 
@@ -422,7 +435,243 @@ async function startSession() {
   }
 }
 
+function startTimerInterval() {
+  void requestWorkoutWakeLock();
+  sessionTimer.start((now) => {
+
+      // Acumulación de Kilojulios (kJ) segundo a segundo
+      const currentWatts = Number(state.currentPower) || 0;
+      kilojuliosAcumulados += calculateKilojoulesStep(currentWatts, 1);
+      state.kilojoules = kilojuliosAcumulados;
+      setElText("metrics-kj", String(Math.round(kilojuliosAcumulados)));
+
+      // 1. Cálculos de velocidad (física): Potencia + Pendiente real del terreno.
+      //    Unifica freewheeling (P=0 en descenso) y pedaleo en bajada (P>0) via physics.
+      if (state.currentMode === "ROUTE") {
+        const realSlope = Number(state.realRouteSlope) || 0;
+        const recentMovement =
+          !!state._lastRealSpeedTime &&
+          now - state._lastRealSpeedTime < 5000;
+        const realSpeed = Number(state._lastRealSpeed) || 0;
+        // Movimiento activo: velocidad medida, potencia o cadencia detectables
+        const recentRealMovement =
+          recentMovement &&
+          (realSpeed > 1.5 || state.currentPower > 15 || state.currentCadence > 15);
+        let simulated = false;
+
+        // Fisica unificada: potencia + pendiente real (freewheeling o pedaleo en bajada).
+        // Usa la potencia suavizada (3 s) para que la velocidad no salte con cada muestra.
+        state.currentSpeed = calculatePhysicsSpeedKph({
+          powerWatts: state.power3s || state.currentPower,
+          realSlopePercent: realSlope,
+          userWeight: state.currentUser ? state.currentUser.weight : 75.0,
+          currentSpeedKph: state.currentSpeed,
+          dtSeconds: 1.0,
+        });
+
+        const descentThreshold = Number(state.descentSimThreshold);
+        const threshold = Number.isFinite(descentThreshold) ? descentThreshold : -3;
+        simulated = realSlope < threshold && (state.currentPower || 0) <= 0;
+        state._speedSimulated = simulated;
+        if (simulated) {
+          // Evitar auto-pause mientras se simula movimiento en descenso
+          state.lastWheelRevolutionTime = now;
+          state.lastMovementTime = now;
+          const badge = document.getElementById("metrics-speed-sim-badge");
+          if (badge) badge.style.display = "inline-block";
+          if (!state._descentSimToastShown) {
+            state._descentSimToastShown = true;
+            if (typeof showToast === "function") {
+              showToast(t("workout.freewheeling"), "info", 3000);
+            }
+          }
+        } else {
+          const badge = document.getElementById("metrics-speed-sim-badge");
+          if (badge) badge.style.display = "none";
+        }
+
+        setElText("metrics-speed", state.currentSpeed.toFixed(1));
+        const speedEl = document.getElementById("metrics-speed");
+        if (speedEl) {
+          speedEl.style.color = simulated ? "#06b6d4" : "";
+          speedEl.title = simulated
+            ? "Velocidad simulada en descenso (freewheeling)"
+            : "";
+        }
+
+        if (!state.isPaused && state.currentSpeed > 0) {
+          state.speedHistory.push(state.currentSpeed);
+        }
+
+        // Auto-pause is based on the last detected wheel revolution, not on
+        // residual speed values reported by a trainer or its motor.
+        // Strong pedaling (power/cadence) also counts as movement: a very short
+        // gear on a steep ramp can spin the flywheel below the speed threshold.
+        if (
+          state.lastWheelRevolutionTime &&
+          now - state.lastWheelRevolutionTime >= WHEEL_INACTIVITY_TIMEOUT_MS &&
+          !(state.currentPower > 15) &&
+          !(state.currentCadence > 15)
+        ) {
+          state.currentSpeed = 0;
+          state._descentSpeedSmoothed = null;
+          state._speedSimulated = false;
+          const badge = document.getElementById("metrics-speed-sim-badge");
+          if (badge) badge.style.display = "none";
+          setElText("metrics-speed", "0.0");
+          const speedEl2 = document.getElementById("metrics-speed");
+          if (speedEl2) speedEl2.style.color = "";
+          if (!state.isPaused && !state.isAutoPaused) {
+            state.isAutoPaused = true;
+            pauseTimer();
+          }
+        }
+        logPhysicsDebug("ROUTE");
+      }
+
+      // Modos controlados por pendiente o potencia (MANUAL/ERG): la velocidad se calcula con fisica
+      if (state.currentMode === "MANUAL" || state.currentMode === "ERG") {
+        const manualSlope =
+          state.currentMode === "MANUAL"
+            ? Number(state.manualBaseSlope) || 0
+            : 0;
+        state.currentSpeed = calculatePhysicsSpeedKph({
+          powerWatts: state.power3s || state.currentPower,
+          realSlopePercent: manualSlope,
+          userWeight: state.currentUser ? state.currentUser.weight : 75.0,
+          currentSpeedKph: state.currentSpeed,
+          dtSeconds: 1.0,
+        });
+        setElText("metrics-speed", state.currentSpeed.toFixed(1));
+        logPhysicsDebug(state.currentMode);
+      }
+
+      // 2. Rampa de pendiente y Simulador (respetando calentamiento/enfriamiento planos)
+      if (state.routeWarmupActive || state.routeCooldownActive) {
+        state.targetSlope = 0.0;
+        state.currentSlope = 0.0;
+        state.realRouteSlope = 0.0;
+        applyTrainerSlope(0.0);
+        if (BleManager.simulator.isActive) {
+          BleManager.simulator.slope = 0.0;
+        }
+      } else {
+        stepSlopeRamp();
+        if (BleManager.simulator.isActive && state.currentMode === "ROUTE") {
+          BleManager.simulator.slope = state.currentSlope;
+        }
+      }
+
+      // Calentamiento plano: actualizar temporizador restante
+      if (state.routeWarmupActive) {
+        if (state.routeWarmupRemainingSeconds > 0) {
+          state.routeWarmupRemainingSeconds -= 1;
+          const wm = Math.floor(state.routeWarmupRemainingSeconds / 60);
+          const ws = state.routeWarmupRemainingSeconds % 60;
+          setElText(
+            "warmup-timer-text",
+            `${String(wm).padStart(2, "0")}:${String(ws).padStart(2, "0")} restantes`
+          );
+        }
+        if (state.routeWarmupRemainingSeconds <= 0) {
+          finishWarmup();
+        }
+      }
+
+      // Enfriamiento plano: actualizar temporizador restante
+      if (state.routeCooldownActive) {
+        if (state.routeCooldownRemainingSeconds > 0) {
+          state.routeCooldownRemainingSeconds -= 1;
+          const cm = Math.floor(state.routeCooldownRemainingSeconds / 60);
+          const cs = state.routeCooldownRemainingSeconds % 60;
+          setElText(
+            "cooldown-timer-text",
+            `${String(cm).padStart(2, "0")}:${String(cs).padStart(2, "0")} restantes`
+          );
+        }
+        if (state.routeCooldownRemainingSeconds <= 0) {
+          finishCooldown();
+        }
+      }
+
+      // 3. Actualizar UI de tiempo y métricas
+      const h = Math.floor(state.elapsedSeconds / 3600);
+      const m = Math.floor((state.elapsedSeconds % 3600) / 60);
+      const s = state.elapsedSeconds % 60;
+      const formatted = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      setElText("workout-timer", formatted);
+
+      if (state.currentMode === "ERG") {
+        const workoutStatus = tickWorkout(state.elapsedSeconds);
+        if (workoutStatus) {
+          if (Date.now() - getLastPowerReceivedAt() < 5000) {
+            const lastSample = getWorkoutPowerSamples()[getWorkoutPowerSamples().length - 1];
+            if (lastSample?.elapsedSeconds !== state.elapsedSeconds) {
+              getWorkoutPowerSamples().push({
+                elapsedSeconds: state.elapsedSeconds,
+                watts: Math.max(0, Number(state.currentPower) || 0),
+                targetWatts: workoutStatus.targetWatts,
+              });
+            }
+          }
+          updateWorkoutErgHud(workoutStatus);
+        }
+      }
+
+      if (state.currentMode === "MANUAL") {
+        window.window.ChartsManager.updateManualTrainingCharts(state.currentPower, state.currentHr);
+      }
+
+      // Update distance before refreshing averages, HUD, and map position.
+      saveTelemetryPoint();
+
+      if (state.currentMode === "ROUTE") {
+        const routeDist = state.routeWarmupActive
+          ? 0
+          : Math.max(0, state.totalDistance - (state.routeWarmupDistanceKm || 0));
+
+        maybeStartCooldown(routeDist);
+
+        if (window.ChartsManager) {
+          window.window.ChartsManager.setElevationCursor(routeDist, state.routeTotalDistance);
+        }
+        setElText("submetrics-distance", `${state.totalDistance.toFixed(2)} km`);
+        updateRouteProgressHud(state);
+        updateRouteSimulation(routeDist);
+        if (!state.routeWarmupActive && !state.routeCooldownActive) {
+          routeSimulation.setTargetSlope(routeDist);
+        } else {
+          state.targetSlope = 0.0;
+        }
+        syncSlopeDisplayLabels();
+        // Actualizar posición en el mini-mapa de vista general
+        routeOverview.updatePosition(state.currentRouteIndex);
+      }
+
+      getTelemetry()?.updateSessionAverages();
+
+      const avgPower =
+        state.powerHistory.length > 0
+          ? Math.round(
+              state.powerHistory.reduce((a, b) => a + b, 0) /
+                state.powerHistory.length,
+            )
+          : 0;
+      state.calories = Math.round(
+        avgPower * (state.elapsedSeconds / 3600.0) * 3.6,
+      );
+
+      updateGhostProgress();
+
+      if (state.elapsedSeconds % 30 === 0) {
+        flushTelemetryBuffer();
+      }
+      sensorConnections.refreshMetricQuality();
+  });
+}
+
   return {
+    startTimerInterval,
     startSession,
     startCountdown,
     cancelCountdown,
