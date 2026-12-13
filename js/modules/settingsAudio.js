@@ -53,20 +53,6 @@ function populateVoiceDropdown(force = false) {
   select._populated = true;
 }
 
-export function filterVoiceDropdownByLang(lang) {
-  const select = document.getElementById("sett-pinganillo-voice");
-  if (!select) return;
-  [...select.options].forEach((o) => { o.hidden = false; });
-  if (!lang) return;
-  const l = lang.toLowerCase();
-  [...select.options].forEach((o) => {
-    if (o.value === "") return;
-    // Coincidencia por prefijo: idioma de la app "es" -> voces "es-ES", "es-US"...
-    const voiceLang = (o.dataset.lang || "").toLowerCase();
-    o.hidden = !voiceLang.startsWith(l);
-  });
-}
-
 export function initAudioSettings() {
   // 1. Radio & Podcasts toggle
   const toggle = document.getElementById("sett-audio-enabled");

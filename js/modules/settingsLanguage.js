@@ -13,7 +13,6 @@ import {
   subscribeLanguageChange,
 } from "../core/i18n.js";
 import * as raceDirector from "./raceDirector.js";
-import * as settingsAudio from "./settingsAudio.js";
 
 const LANGUAGE_LABELS = { es: "Español", en: "English", fr: "Français", pt: "Português" };
 
@@ -64,7 +63,6 @@ export function initLanguageSettings() {
     // Sincronizar la voz del Pinganillo con el idioma de la app
     if (lang) {
       raceDirector.setVoiceForLanguage(lang);
-      settingsAudio.filterVoiceDropdownByLang(lang);
     }
   });
 
@@ -72,7 +70,6 @@ export function initLanguageSettings() {
   syncSelect();
   if (getLanguage()) {
     raceDirector.setVoiceForLanguage(getLanguage());
-    settingsAudio.filterVoiceDropdownByLang(getLanguage());
   }
   select.addEventListener("change", (e) => setLanguage(e.target.value));
 
