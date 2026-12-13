@@ -23,6 +23,10 @@ let accountPicture = null;
 let tokenExpiresAt = null;
 let isConnecting = false;
 let pushTimer = null;
+// Scopes realmente concedidos por el usuario en la última respuesta de GIS.
+let grantedScopes = "";
+// Reject de la petición de token en curso, para que error_callback de GIS la cancele.
+let pendingTokenReject = null;
 // Indica si se han concedido permisos de Drive (drive.appdata)
 let drivePermissionsGranted = false;
 let hasPendingChanges = false;
@@ -93,6 +97,14 @@ function initTokenClient(force = false) {
     client_id: CLIENT_ID,
     scope: SCOPES,
     callback: () => {},
+    // GIS entrega aquí los errores que no pasan por el callback OAuth
+    // (p. ej. popup_closed o popup_failed_to_open).
+    error_callback: (err) => {
+      console.warn("[GoogleSync] error_callback GIS:", err?.type);
+      if (pendingTokenReject) {
+        pendingTokenReject(new Error(err?.type || "popup_error"));
+      }
+    },
   });
   return tokenClient;
 }
@@ -109,6 +121,7 @@ function requestAccessToken(scopes, prompt = "") {
       return;
     }
     initTokenClient();
+    grantedScopes = "";
     let settled = false;
     let sawPopupBlur = false;
     let focusGraceTimer = null;
@@ -137,6 +150,7 @@ function requestAccessToken(scopes, prompt = "") {
       settled = true;
       clearTimeout(timer);
       removePopupWatcher();
+      pendingTokenReject = null;
       fn(value);
     };
     timer = setTimeout(() => {
@@ -144,20 +158,23 @@ function requestAccessToken(scopes, prompt = "") {
       finish(reject, new Error("GOOGLE_TIMEOUT"));
     }, 60000);
     tokenClient.callback = (resp) => {
-      console.log("[GoogleSync] callback GIS recibido:", resp?.error ? "ERROR" : "OK", resp?.access_token ? "token presente" : "sin token");
+      console.log("[GoogleSync] callback GIS recibido:", resp?.error ? "ERROR" : "OK", resp?.access_token ? "token presente" : "sin token", resp?.scope ? `scopes: ${resp.scope}` : "");
       if (resp?.error) {
         finish(reject, new Error(resp.error));
         return;
       }
       accessToken = resp.access_token;
+      if (resp.scope) grantedScopes = resp.scope;
       finish(resolve, accessToken);
     };
     console.log(`[GoogleSync] Ejecutando tokenClient.requestAccessToken() con scopes: ${scopes}`);
     showToast(t("toast.googleConnecting"), "info");
+    pendingTokenReject = (err) => finish(reject, err);
     window.addEventListener("blur", onWindowBlur);
     window.addEventListener("focus", onWindowFocus);
     try {
-      tokenClient.requestAccessToken(scopes ? { scopes, prompt } : { prompt });
+      // OJO: el campo de la API es `scope` (singular), no `scopes`.
+      tokenClient.requestAccessToken(scopes ? { scope: scopes, prompt } : { prompt });
       console.log("[GoogleSync] requestAccessToken ejecutado sin excepción");
     } catch (e) {
       console.error("[GoogleSync] requestAccessToken lanzó excepción:", e);
@@ -165,6 +182,15 @@ function requestAccessToken(scopes, prompt = "") {
       finish(reject, e);
     }
   });
+}
+
+/**
+ * Indica si el último consentimiento incluyó el scope de Drive.
+ * Si grantedScopes está vacío (respuesta antigua sin campo scope) devuelve null = desconocido.
+ */
+function hasDriveScope() {
+  if (!grantedScopes) return null;
+  return grantedScopes.split(/\s+/).includes(DRIVE_SCOPE);
 }
 
 /**
@@ -182,9 +208,22 @@ export async function requestDriveAccess() {
       return true;
     }
     console.log("[GoogleSync] Solicitando permisos de Drive...");
+    // Cliente nuevo: reutilizar el del login básico puede devolver un token
+    // cacheado sin el scope de Drive (por eso hacía falta pulsar dos veces).
+    initTokenClient(true);
     await requestAccessToken(SCOPES, "consent select_account");
+    if (hasDriveScope() === false) {
+      console.warn("[GoogleSync] El consentimiento no incluyó drive.appdata; reintentando una vez");
+      await requestAccessToken(SCOPES, "consent");
+    }
+    if (hasDriveScope() === false) {
+      showToast(
+        "No se concedió acceso a Google Drive. Vuelve a intentarlo y marca la casilla de Google Drive en la pantalla de permisos.",
+        "warning"
+      );
+      return false;
+    }
     // Verificar que el token realmente incluye el scope de Drive probando una llamada a Drive.
-    // (GIS no nos dice directamente qué scopes se concedieron.)
     await driveFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1");
     saveGoogleSession();
     updateStatusUI();
@@ -195,7 +234,13 @@ export async function requestDriveAccess() {
     return true;
   } catch (error) {
     console.error("Error solicitando permisos de Drive:", error);
-    showToast(error?.message || "No se pudieron conceder permisos de Drive.", "error");
+    if (error?.message === "DRIVE_PERMISSIONS_REQUIRED") {
+      showToast(t("googleConnectedNoDrive"), "warning");
+    } else if (error?.message === "popup_failed_to_open") {
+      showToast("El navegador bloqueó el popup de Google. Permite popups para este sitio e inténtalo de nuevo.", "warning");
+    } else {
+      showToast(error?.message || "No se pudieron conceder permisos de Drive.", "error");
+    }
     return false;
   }
 }
@@ -358,6 +403,9 @@ export async function connectGoogle(forceSelectAccount = true) {
       googleLoginRetryCount = 0;
       console.log("[GoogleSync] Login cancelado por el usuario");
       return "cancelled";
+    } else if (error.message === "popup_failed_to_open") {
+      googleLoginRetryCount = 0;
+      showToast("El navegador bloqueó el popup de Google. Permite popups para este sitio e inténtalo de nuevo.", "warning");
     } else {
       showToast(error?.message || "No se pudo conectar con Google.", "error");
     }
@@ -384,6 +432,7 @@ export function clearGoogleToken(deleteSession = false) {
   accountPicture = null;
   tokenExpiresAt = null;
   drivePermissionsGranted = false;
+  grantedScopes = "";
   isConnecting = false;
   
   // Si deleteSession es true, borrar sesión de Google de sessionStorage
@@ -408,6 +457,7 @@ export function disconnectGoogle(autoClose = true) {
   accountPicture = null;
   tokenExpiresAt = null;
   drivePermissionsGranted = false;
+  grantedScopes = "";
   isConnecting = false;
   clearGoogleSession();
   clearTimers();
@@ -816,7 +866,9 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           }
         } catch (driveError) {
           console.warn("[GoogleSync] No se pudo sincronizar backup de Drive:", driveError.message);
-          if (!driveError.message.includes("insufficientPermissions") && !driveError.message.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
+          if (driveError.message === "DRIVE_PERMISSIONS_REQUIRED") {
+            showToast(t("googleConnectedNoDrive"), "info");
+          } else if (!driveError.message.includes("insufficientPermissions") && !driveError.message.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
             showToast(t("googleSyncBackupFailed"), "warning");
           }
         }
