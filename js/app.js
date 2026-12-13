@@ -468,7 +468,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     triggerBleConnection: sensorConnections.triggerBleConnection,
     togglePause: sessionController.togglePause,
     stopSessionFlow,
-    handleGpxUpload,
+    handleGpxUpload: routeLoader.handleGpxUpload,
     adjustManualSlope,
     adjustManualPower,
     setWorkoutFontScale,
