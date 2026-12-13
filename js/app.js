@@ -186,15 +186,6 @@ let observedMapControls = null;
 let observedMapHudGroup = null;
 let countdownTimer = null;
 let countdownFinishTimer = null;
-let movementWaitTimer = null;
-
-function clearMovementWait() {
-  if (movementWaitTimer !== null) {
-    clearTimeout(movementWaitTimer);
-    movementWaitTimer = null;
-  }
-}
-let sessionSafetyAcknowledged = false;
 let lastPowerReceivedAt = 0;
 let lastCadenceReceivedAt = 0;
 let workoutPowerSamples = [];
@@ -241,17 +232,7 @@ const remoteRoomPanel = createRemoteRoomPanelController({
   pauseTimer: (...args) => sessionController.pauseTimer(...args),
   stopSessionFlow,
 });
-sessionController = createSessionController({
-  state,
-  sessionTimer,
-  showRouteModal,
-  startSession,
-  applyTrainerSlope,
-  updateVirtualGearDisplay,
-  toggleRemoteRoomPanel: (...args) => remoteRoomPanel.toggleRemoteRoomPanel(...args),
-  clearMovementWait,
-  setSessionSafetyAcknowledged: (value) => { sessionSafetyAcknowledged = value; },
-});
+
 const routeLoader = createRouteLoader({
   state,
   initConfiguredMap,
@@ -388,6 +369,21 @@ function loadWorkoutsScreen(filter = "all") {
 // Global Navigation function (injected)
 let navigateTo;
 const sensorConnections = createSensorConnectionsController();
+sessionController = createSessionController({
+  state,
+  sessionTimer,
+  showRouteModal,
+  applyTrainerSlope,
+  updateVirtualGearDisplay,
+  toggleRemoteRoomPanel: (...args) => remoteRoomPanel.toggleRemoteRoomPanel(...args),
+  navigateTo: (...args) => navigateTo(...args),
+  updateWorkoutErgHud,
+  routeSimulation,
+  refreshUpcomingPreview,
+  sensorConnections,
+  startTimerInterval,
+  setKilojulios: (value) => { kilojuliosAcumulados = value; },
+});
 const workoutEditor = createWorkoutEditorController({
   refreshLibrary: (filter) => loadWorkoutsScreen(filter),
 });
@@ -473,7 +469,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     adjustManualSlope,
     adjustManualPower,
     setWorkoutFontScale,
-    startSession,
+    startSession: sessionController.startSession,
     changeVirtualGear,
     confirmSessionSafety: sessionController.confirmSessionSafety,
     saveUserRoute,
@@ -1001,167 +997,6 @@ function enterWorkoutScreen() {
 
 
 
-
-async function startSession() {
-  if (!state.currentUser) return;
-  recordHunter.startSession(state.currentUser.id);
-  if (sessionController.needsVirtualGearSetup()) {
-    sessionController.openVirtualGearSetupModal();
-    return;
-  }
-  if (!sessionSafetyAcknowledged && state.sessionSafetyNoticeEnabled) {
-    const acknowledgement = document.getElementById(
-      "session-safety-acknowledgement",
-    );
-    const confirmButton = document.getElementById(
-      "btn-session-safety-confirm",
-    );
-    const skipFutureNotice = document.getElementById(
-      "session-safety-skip-future",
-    );
-    if (acknowledgement) acknowledgement.checked = false;
-    if (confirmButton) confirmButton.disabled = true;
-    if (skipFutureNotice) skipFutureNotice.checked = false;
-    showModal("session-safety");
-    return;
-  }
-  sessionSafetyAcknowledged = false;
-
-  try {
-    const sessId = await DbManager.insertSession({
-      userId: state.currentUser.id,
-      userUuid: state.currentUser.uuid || null,
-      startTime: Date.now(),
-      mode: state.currentMode,
-      gpxPath: state.currentMode === "ROUTE" ? state.gpxFilename : null,
-      routePoints: state.currentMode === "ROUTE"
-        ? state.routePoints.map((point) => ({
-            lat: Number(point.lat),
-            lon: Number(point.lon),
-          }))
-        : null,
-      routeElevations: state.currentMode === "ROUTE"
-        ? [...state.routeElevations]
-        : null,
-      routeDistances: state.currentMode === "ROUTE"
-        ? [...state.routeDistances]
-        : null,
-      routeTotalAscent: state.currentMode === "ROUTE"
-        ? state.routeTotalAscent
-        : 0,
-      routeName: state.currentMode === "ROUTE"
-        ? (state.routeName || state.gpxFilename || "Ruta")
-        : null,
-      virtualGear: state.virtualGear,
-      gearRatio: getVirtualGearRatio(state.virtualGear),
-    });
-
-    state.currentSessionId = sessId;
-    state.isSessionActive = true;
-    state.isPaused = false;
-    state.isAutoPaused = false;
-    state.sessionStartTime = Date.now();
-    state.lastSpeedUpdateTime = Date.now();
-    state.lastMovementTime = Date.now();
-    state.lastWheelRevolutionTime = Date.now();
-    state.lastTelemetryTimestamp = Date.now(); // for centralized distance accumulation
-    state.lastTelemetrySpeed = state.currentSpeed || 0.0;
-
-    // Clean history array values
-    state.powerHistory = [];
-    state.hrHistory = [];
-    state.speedHistory = [];
-    state._lastRealSpeed = 0;
-    state._lastRealSpeedTime = 0;
-    state._descentSpeedSmoothed = null;
-    state._speedSimulated = false;
-    state._descentSimToastShown = false;
-    state.elevationHistory = [];
-    state.totalDistance = 0.0;
-    state.totalAscent = 0.0;
-    kilojuliosAcumulados = 0;
-    state.kilojoules = 0;
-    setElText("metrics-kj", "0");
-    state.currentSlope = 0.0;
-    state.targetSlope = 0.0;
-    state.realRouteSlope = 0;
-    state.manualBaseSlope = 0.0;
-    state.lastSlopeRampTime = Date.now();
-
-    // Forzamos el estado inicial en el rodillo
-    state.currentSlope = 0;
-    state.targetSlope = 0;
-    state.realRouteSlope = 0;
-    applyTrainerSlope(0);
-
-    if (state.currentMode === "ERG") {
-      if (!state.currentWorkout) {
-        showToast(t("toast.noWorkoutSelectedErg"), "warning");
-        navigateTo("workouts");
-        state.isSessionActive = false;
-        return;
-      }
-      initWorkoutEngine(state.currentWorkout, state.currentUser?.ftp || 200);
-      const initialStatus = tickWorkout(0);
-      updateWorkoutErgHud(initialStatus);
-      const pills = document.getElementById("workout-erg-panel");
-      if (pills) pills.style.display = "block";
-    }
-
-    if (state.currentMode === "ROUTE" && state.routePoints.length > 0) {
-      routeSimulation.setTargetSlope(0);
-      refreshUpcomingPreview(0);
-    }
-
-    // Inicializar gráficos manuales si estamos en modo manual
-    if (state.currentMode === "MANUAL") {
-      window.window.ChartsManager.initManualTrainingCharts("manual-power-chart", "manual-hr-chart");
-      if (state.manualMode === "ERG" && typeof BleManager !== "undefined" && BleManager.connections.TRAINER.status === "CONECTADO") {
-        BleManager.setTargetPower(state.targetWatts || 150);
-      }
-    }
-
-    sensorConnections.startMetricQualityMonitoring();
-
-    // Iniciar cuenta atrás condicional
-    const startLogic = () => {
-      const runCountdown = () => {
-        sessionController.startCountdown(() => {
-          startTimerInterval();
-          updatePauseButton(t("hudPause"));
-          console.log(`Active training session started: ${sessId}`);
-        }, state.countdownDuration || 3);
-      };
-
-      if (state.startOnMovement) {
-        // Esperar a que haya movimiento
-        console.log("Esperando movimiento para iniciar...");
-
-        // Usamos una función para comprobar el estado
-        const checkMovement = () => {
-          movementWaitTimer = null;
-          if (state.currentPower > 5 || state.currentSpeed > 0.5) {
-            runCountdown();
-          } else {
-            // Reintentar en 1 segundo si aún no hay movimiento
-            movementWaitTimer = setTimeout(checkMovement, 1000);
-          }
-        };
-
-        checkMovement();
-      } else {
-        runCountdown();
-      }
-    };
-
-    startLogic();
-
-
-  } catch (e) {
-    console.error(e);
-    showToast(t("toast.dbError"), "error");
-  }
-}
 
 function startTimerInterval() {
   void requestWorkoutWakeLock();
