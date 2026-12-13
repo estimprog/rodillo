@@ -133,6 +133,9 @@ import {
 import { initUserView } from "./ui/userView.js";
 import { translateDashboardUi } from "./ui/i18nDom.js";
 import "./pwa/updateManager.js";
+import { updateFullscreenButton, showFullscreenRecovery } from "./ui/fullscreen.js";
+import { logPhysicsDebug, isPhysicsDebugEnabled } from "./session/physicsDebug.js";
+import { requestWorkoutWakeLock, releaseWorkoutWakeLock } from "./session/wakeLock.js";
 
 window.adjustWorkoutBias = adjustWorkoutBias;
 window.resetWorkoutBias = resetWorkoutBias;
@@ -214,64 +217,7 @@ const sessionTimer = createSessionTimerController(state);
 
 window.applyWorkoutLayout = applyWorkoutLayout;
 
-function updateFullscreenButton() {
-  const button = document.getElementById("btn-toggle-fullscreen");
-  if (!button) return;
-  button.textContent = document.fullscreenElement
-    ? t("fullscreenExit")
-    : t("fullscreenEnter");
-}
 
-function saveFullscreenPreference(value) {
-  state.fullscreenPreference = value;
-  saveStateToLocalStorage();
-}
-
-async function toggleFullscreen() {
-  if (!document.fullscreenEnabled) {
-    showToast(t("toast.fullscreenUnsupported"), "warning");
-    return;
-  }
-
-  if (document.fullscreenElement) {
-    await document.exitFullscreen();
-    saveFullscreenPreference(false);
-  } else {
-    await document.documentElement.requestFullscreen();
-    saveFullscreenPreference(true);
-  }
-  updateFullscreenButton();
-}
-
-window.toggleFullscreen = toggleFullscreen;
-document.addEventListener("fullscreenchange", () => {
-  updateFullscreenButton();
-  if (!state.fullscreenFilePickerActive) {
-    saveFullscreenPreference(!!document.fullscreenElement);
-  }
-});
-
-function showFullscreenRecovery() {
-  showModal("fullscreen-recovery");
-}
-
-function closeFullscreenRecovery() {
-  hideModal("fullscreen-recovery");
-}
-
-async function reactivateFullscreen() {
-  closeFullscreenRecovery();
-  if (!document.fullscreenEnabled) {
-    showToast(t("toast.fullscreenUnsupported"), "warning");
-    return;
-  }
-  await document.documentElement.requestFullscreen();
-  saveFullscreenPreference(true);
-  updateFullscreenButton();
-}
-
-window.closeFullscreenRecovery = closeFullscreenRecovery;
-window.reactivateFullscreen = reactivateFullscreen;
 
 function cycleWorkoutLayout() {
   const layouts = ["auto", "horizontal-1", "horizontal-2", "vertical-1", "vertical-2"];
@@ -1133,50 +1079,7 @@ function applyVirtualSpeedFactor(speedKph) {
   return speed * getVirtualSpeedFactor();
 }
 
-// --- DEPURACION DE FISICA Y MARCHAS (local: abrir la app con ?debug en la URL) ---
-const physicsDebugLog = [];
 
-function isPhysicsDebugEnabled() {
-  try {
-    return (
-      new URLSearchParams(window.location.search).has("debug") ||
-      localStorage.getItem("rodilloint_debug") === "1"
-    );
-  } catch (e) {
-    return false;
-  }
-}
-
-function logPhysicsDebug(context = "") {
-  const gear = state.virtualGearsEnabled ? state.virtualGear : DEFAULT_VIRTUAL_GEAR;
-  const realism = Number.isFinite(Number(state.realismFactor))
-    ? Number(state.realismFactor)
-    : 1;
-  const sentSlope = Number(state.currentSlope) || 0;
-  const entry = {
-    t: new Date().toISOString(),
-    context,
-    mode: state.currentMode,
-    gear,
-    k: Number(calculateVirtualSpeedFactor(gear).toFixed(3)),
-    realSlope: Number((Number(state.realRouteSlope) || 0).toFixed(2)),
-    sentSlope: Number(sentSlope.toFixed(2)),
-    trainerGrade: Number(Math.max(-15, Math.min(20, sentSlope * realism)).toFixed(2)),
-    targetSlope: Number((Number(state.targetSlope) || 0).toFixed(2)),
-    power: Math.round(Number(state.currentPower) || 0),
-    cadence: Math.round(Number(state.currentCadence) || 0),
-    flywheelKph: Number((Number(state._lastRealSpeed) || 0).toFixed(1)),
-    speedKph: Number((Number(state.currentSpeed) || 0).toFixed(1)),
-  };
-  physicsDebugLog.push(entry);
-  if (physicsDebugLog.length > 1800) physicsDebugLog.shift();
-  if (!isPhysicsDebugEnabled()) return;
-  console.log(
-    `[Física] ${context} · pendiente real ${entry.realSlope}% · marcha ${entry.gear} (k ${entry.k}) · enviada ${entry.sentSlope}% (rodillo ${entry.trainerGrade}%) · potencia ${entry.power} W · cadencia ${entry.cadence} rpm · volante ${entry.flywheelKph} km/h · velocidad ${entry.speedKph} km/h`,
-  );
-}
-
-window.getPhysicsLog = () => physicsDebugLog;
 
 /**
  * Pendiente que se envia al rodillo para una pendiente base dada, compensando
@@ -1861,43 +1764,7 @@ function disconnectRemoteRoom() {
   toggleRemoteRoomPanel(false);
 }
 
-// --- SCREEN WAKE LOCK (evita que la pantalla se apague en sesiones activas) ---
-let workoutWakeLock = null;
 
-async function requestWorkoutWakeLock() {
-  if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
-  try {
-    if (!workoutWakeLock) {
-      workoutWakeLock = await navigator.wakeLock.request("screen");
-      workoutWakeLock.addEventListener("release", () => {
-        workoutWakeLock = null;
-      });
-      console.log("[WakeLock] Pantalla activa fijada para el entrenamiento");
-    }
-  } catch (err) {
-    console.warn("[WakeLock] No se pudo activar WakeLock:", err);
-  }
-}
-
-async function releaseWorkoutWakeLock() {
-  if (workoutWakeLock) {
-    try {
-      await workoutWakeLock.release();
-    } catch (error) {
-      console.warn("[WakeLock] No se pudo liberar WakeLock:", error);
-    }
-    workoutWakeLock = null;
-    console.log("[WakeLock] Pantalla liberada");
-  }
-}
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.isSessionActive && !state.isPaused) {
-    void requestWorkoutWakeLock();
-  }
-});
-
-// --- SESSION WORKFLOW CONTROL ---
 function togglePause() {
   if (!state.isSessionActive) {
     if (state.currentMode === "ROUTE" && state.routePoints.length === 0) {
