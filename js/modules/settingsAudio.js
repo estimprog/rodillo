@@ -61,7 +61,9 @@ export function filterVoiceDropdownByLang(lang) {
   const l = lang.toLowerCase();
   [...select.options].forEach((o) => {
     if (o.value === "") return;
-    o.hidden = (o.dataset.lang || "").toLowerCase() !== l;
+    // Coincidencia por prefijo: idioma de la app "es" -> voces "es-ES", "es-US"...
+    const voiceLang = (o.dataset.lang || "").toLowerCase();
+    o.hidden = !voiceLang.startsWith(l);
   });
 }
 
