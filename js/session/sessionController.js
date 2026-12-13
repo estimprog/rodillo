@@ -18,6 +18,7 @@ export function createSessionController({
   updateVirtualGearDisplay,
   toggleRemoteRoomPanel,
   clearMovementWait,
+  setSessionSafetyAcknowledged,
 }) {
   let countdownTimer = null;
   let countdownFinishTimer = null;
@@ -36,7 +37,7 @@ function confirmSessionSafety() {
     saveStateToLocalStorage();
   }
   hideModal("session-safety");
-  sessionSafetyAcknowledged = true;
+  setSessionSafetyAcknowledged(true);
   void startSession();
 }
 

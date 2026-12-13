@@ -250,6 +250,7 @@ sessionController = createSessionController({
   updateVirtualGearDisplay,
   toggleRemoteRoomPanel: (...args) => remoteRoomPanel.toggleRemoteRoomPanel(...args),
   clearMovementWait,
+  setSessionSafetyAcknowledged: (value) => { sessionSafetyAcknowledged = value; },
 });
 const routeLoader = createRouteLoader({
   state,
