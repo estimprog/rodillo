@@ -30,6 +30,7 @@ export function createSessionController({
   refreshUpcomingPreview,
   sensorConnections,
   setKilojulios,
+  getKilojulios,
   stepSlopeRamp,
   finishWarmup,
   finishCooldown,
@@ -185,13 +186,13 @@ function startCountdown(onComplete, duration) {
   cancelCountdown();
   // Reset forzado antes de empezar para evitar bloqueos
   state.isCountdownActive = true;
-  remoteRoomPanel.toggleRemoteRoomPanel(true);
+  toggleRemoteRoomPanel(true);
 
   const countdownOverlay = document.getElementById("workout-countdown-overlay");
   const countdownText = document.getElementById("countdown-text");
 
   if (!countdownOverlay || !countdownText) {
-    remoteRoomPanel.toggleRemoteRoomPanel(false);
+    toggleRemoteRoomPanel(false);
     if (onComplete) onComplete();
     state.isCountdownActive = false;
     return;
@@ -246,7 +247,7 @@ function startCountdown(onComplete, duration) {
       countdownFinishTimer = setTimeout(() => {
         countdownFinishTimer = null;
         countdownOverlay.style.display = "none";
-        remoteRoomPanel.toggleRemoteRoomPanel(false);
+        toggleRemoteRoomPanel(false);
         state.isCountdownActive = false;
         audioCtx.close();
         if (onComplete) onComplete();
@@ -272,7 +273,7 @@ function cancelCountdown() {
   state.isCountdownActive = false;
   const overlay = document.getElementById("workout-countdown-overlay");
   if (overlay) overlay.style.display = "none";
-  remoteRoomPanel.toggleRemoteRoomPanel(false);
+  toggleRemoteRoomPanel(false);
 }
 async function startSession() {
   if (!state.currentUser) return;
@@ -441,9 +442,9 @@ function startTimerInterval() {
 
       // Acumulación de Kilojulios (kJ) segundo a segundo
       const currentWatts = Number(state.currentPower) || 0;
-      kilojuliosAcumulados += calculateKilojoulesStep(currentWatts, 1);
-      state.kilojoules = kilojuliosAcumulados;
-      setElText("metrics-kj", String(Math.round(kilojuliosAcumulados)));
+      setKilojulios(getKilojulios() + calculateKilojoulesStep(currentWatts, 1));
+      state.kilojoules = getKilojulios();
+      setElText("metrics-kj", String(Math.round(getKilojulios())));
 
       // 1. Cálculos de velocidad (física): Potencia + Pendiente real del terreno.
       //    Unifica freewheeling (P=0 en descenso) y pedaleo en bajada (P>0) via physics.

@@ -381,6 +381,7 @@ sessionController = createSessionController({
   refreshUpcomingPreview,
   sensorConnections,
   setKilojulios: (value) => { kilojuliosAcumulados = value; },
+  getKilojulios: () => kilojuliosAcumulados,
   stepSlopeRamp,
   finishWarmup,
   finishCooldown,
