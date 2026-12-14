@@ -528,7 +528,6 @@ const en = {
   cogReference: "Real reference for Zwift Cog: use the chainring and cog you have mounted. The middle gear (11) is taken as neutral. Try to keep the chain as straight as possible.",
   needSensorContinue: "You must connect at least one sensor (Roller, Power or Speed) or enable the Virtual Roller to continue.",
   selectGpxFile: "Select GPX/TCX file",
-  loadSavedRoute: "Load saved route",
   realismFactorLabel: "Slope Realism Factor",
   startSessionBtn: "Start Session!",
   noFileSelected: "No file selected.",

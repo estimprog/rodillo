@@ -528,7 +528,6 @@ const fr = {
   cogReference: "Référence réelle pour Zwift Cog : utilisez le plateau et le pignon montés. Le braquet central (11) est pris comme neutre. Gardez la chaîne la plus droite possible.",
   needSensorContinue: "Connectez au moins un capteur (Rouleau, Puissance ou Vitesse) ou activez le Rouleau Virtuel pour continuer.",
   selectGpxFile: "Sélectionner un fichier GPX/TCX",
-  loadSavedRoute: "Charger l'itinéraire enregistré",
   realismFactorLabel: "Facteur de réalisme de la pente",
   startSessionBtn: "Démarrer la séance !",
   noFileSelected: "Aucun fichier sélectionné.",

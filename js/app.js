@@ -812,6 +812,7 @@ async function stopSessionFlow(options = {}) {
         ...currentSession,
         endTime,
         totalDistance: finalDistance,
+        totalAscent: state.totalAscent,
         activeDuration: state.elapsedSeconds,
         totalDuration: totalDurationSeconds,
         normalizedPower: np,
@@ -995,6 +996,7 @@ function updateRouteSimulation(currentDistKm) {
   index = Math.max(0, Math.min(state.routePoints.length - 1, index));
 
   if (index !== state.currentRouteIndex) {
+      const previousIndex = state.currentRouteIndex;
       state.currentRouteIndex = index;
       const point = state.routePoints[index];
 
@@ -1004,13 +1006,17 @@ function updateRouteSimulation(currentDistKm) {
       // 2. Actualizar el gráfico "Prox 500m" y el desnivel
       refreshUpcomingPreview(currentDistKm);
 
-      if (index < state.routePoints.length - 1) {
-          const elevationDiffMeters = state.routeElevations[index + 1] - state.routeElevations[index];
-          if (elevationDiffMeters > 0) {
-              state.totalAscent += elevationDiffMeters;
-              setElText("submetrics-ascent", `${Math.round(state.totalAscent)} m`);
-              updateRouteProgressHud();
-          }
+      // Suma todo el desnivel positivo recorrido entre el índice anterior y el nuevo
+      let ascentAdded = 0;
+      const lastElevationIndex = Math.min(index, state.routeElevations.length - 1);
+      for (let i = Math.max(0, previousIndex); i < lastElevationIndex; i++) {
+          const elevationDiffMeters = state.routeElevations[i + 1] - state.routeElevations[i];
+          if (elevationDiffMeters > 0) ascentAdded += elevationDiffMeters;
+      }
+      if (ascentAdded > 0) {
+          state.totalAscent += ascentAdded;
+          setElText("submetrics-ascent", `${Math.round(state.totalAscent)} m`);
+          updateRouteProgressHud();
       }
   }
 

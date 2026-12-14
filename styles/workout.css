@@ -650,9 +650,14 @@
     font-size: clamp(9px, 0.75vw, 12px) !important;
 }
 
+.workout-viewport.layout-horizontal-1 {
+    --hud-bottom-left-inset: calc(min(250px, calc(50vw - 28px)) + 20px);
+    --hud-bottom-right-inset: calc(min(280px, calc(100vw - 40px)) + 20px);
+}
+
 .workout-viewport.layout-horizontal-1 .hud-elevation-footer {
-    left: calc(min(250px, calc(50vw - 28px)) + 32px);
-    right: calc(min(420px, calc(100vw - 24px)) + 32px);
+    left: calc(var(--hud-bottom-left-inset) + 12px);
+    right: calc(var(--hud-bottom-right-inset) + 12px);
     width: auto;
     max-width: none;
     transform: none;

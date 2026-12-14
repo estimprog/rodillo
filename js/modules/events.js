@@ -722,11 +722,6 @@ export function bindEvents(handlers) {
     }, 0);
   });
 
-  const savedRouteLoadButton = document.getElementById("btn-load-saved-route");
-  savedRouteLoadButton?.addEventListener("click", () => {
-    void loadSavedRouteInSessionModal(savedRouteLoadButton);
-  });
-
   // Al activar las marchas virtuales, recordar que plato y piñón son necesarios.
   const virtualGearsToggle = document.getElementById("setting-virtual-gears-enabled");
   virtualGearsToggle?.addEventListener("change", () => {

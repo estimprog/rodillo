@@ -26,6 +26,19 @@ function getSessionDurationSeconds(session) {
   return Math.max(0, (Number(session.endTime) - Number(session.startTime)) / 1000);
 }
 
+function getSessionAscent(session) {
+  const doneAscent = Number(session.totalAscent);
+  if (
+    session.totalAscent !== null &&
+    session.totalAscent !== undefined &&
+    Number.isFinite(doneAscent)
+  ) {
+    return Math.max(0, doneAscent);
+  }
+  // Sesiones antiguas: no se guardaba el desnivel hecho; se aproxima con el de la ruta.
+  return Math.max(0, Number(session.routeTotalAscent) || 0);
+}
+
 function getCompletedSessions(sessions) {
   return (sessions || []).filter((s) => {
     const startTime = Number(s.startTime);
@@ -38,13 +51,8 @@ function aggregateSessionMetrics(sessions) {
     (acc, session) => {
       acc.sessions += 1;
       acc.distance += Math.max(0, Number(session.totalDistance) || 0);
-      // Usa routeTotalAscent si está disponible (modo Ruta con GPX),
-      // sino caeBack a totalAscent (modos Manual/ERG/Tradicional)
-      const sessionAscent =
-        Number(session.routeTotalAscent) > 0
-          ? Number(session.routeTotalAscent)
-          : Math.max(0, Number(session.totalAscent) || 0);
-      acc.ascent += sessionAscent;
+      // Desnivel realmente hecho en la sesión; routeTotalAscent solo para sesiones antiguas
+      acc.ascent += getSessionAscent(session);
       acc.duration += getSessionDurationSeconds(session);
       return acc;
     },
@@ -101,8 +109,7 @@ const SESSION_COMPARISON_METRICS = [
 function getComparisonMetricValue(session, key) {
   if (key === 'activeDuration') return getSessionDurationSeconds(session);
   if (key === 'ascent') {
-    const value = Number(session.routeTotalAscent ?? session.totalAscent);
-    return Number.isFinite(value) ? value : null;
+    return getSessionAscent(session);
   }
   const value = Number(session[key]);
   return Number.isFinite(value) ? value : null;
@@ -662,7 +669,7 @@ function renderSelectedDaySessions(sessions) {
     [
       `${(Number(session.totalDistance) || 0).toFixed(2)} km`,
       formatActiveDuration(getSessionDurationSeconds(session)),
-      `${Math.round(Number(session.totalAscent) || 0)} m+`,
+      `${Math.round(getSessionAscent(session))} m+`,
     ].forEach((text) => {
       const sp = document.createElement('span');
       sp.textContent = text;
@@ -835,7 +842,7 @@ async function updateStatsForYear(year, sessions) {
       if (localMax > yearMaxPower) yearMaxPower = localMax;
     }
 
-    const sessionAscent = Number(s.routeTotalAscent) > 0 ? Number(s.routeTotalAscent) : Math.max(0, Number(s.totalAscent) || 0);
+    const sessionAscent = getSessionAscent(s);
     yearAscent += sessionAscent;
 
     const power = Number(s.averagePower) || 0;

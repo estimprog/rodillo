@@ -254,7 +254,6 @@ export function translateDashboardUi({ t, updateFullscreenButton }) {
       ["#route-saved-title", t("orChooseSavedRoute")],
       ["#route-hardness-title", t("hardnessAdjust")],
       ["#btn-trigger-gpx-pick", t("selectGpxFile")],
-      ["#btn-load-saved-route", t("loadSavedRoute")],
       ["#route-modal label[for='realism-slider']", t("realismFactorLabel")],
       ["#route-modal label[for='route-segment-start']", t("kmStartLabel")],
       ["#route-modal label[for='route-segment-end']", t("kmEndLabel")],

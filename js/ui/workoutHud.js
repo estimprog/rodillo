@@ -64,6 +64,8 @@ export function applyWorkoutLayout() {
 
   // El panel del Rodillo Virtual se pliega solo en móvil horizontal.
   applyWorkoutPanels();
+  ensureBottomHudSync();
+  syncBottomHudInsets();
 }
 
 export function cycleWorkoutLayout() {
@@ -219,6 +221,63 @@ export function observeWorkoutHudSize() {
     syncWorkoutSlopePosition();
   });
   workoutHudResizeObserver.observe(hud);
+}
+
+// Mantiene centrado el perfil de altitud entre los paneles laterales midiendo
+// sus anchos reales (el gráfico de "Prox 500m" puede desbordar su contenedor).
+let bottomHudResizeObserver = null;
+let bottomHudSyncBound = false;
+
+function syncBottomHudInsets() {
+  const viewport = document.querySelector(".workout-viewport");
+  if (!viewport) return;
+  if (!viewport.classList.contains("layout-horizontal-1")) {
+    viewport.style.removeProperty("--hud-bottom-left-inset");
+    viewport.style.removeProperty("--hud-bottom-right-inset");
+    return;
+  }
+
+  const leftStack = document.querySelector(".hud-route-side-stack");
+  const leftRect = leftStack?.getBoundingClientRect();
+  if (leftRect && leftRect.width > 0) {
+    viewport.style.setProperty(
+      "--hud-bottom-left-inset",
+      `${Math.max(0, leftRect.right).toFixed(1)}px`,
+    );
+  }
+
+  // Unión del grupo derecho y del gráfico: el gráfico puede sobresalir del grupo.
+  let rightEdge = null;
+  [document.querySelector(".hud-bottom-right-group"), document.getElementById("upcoming-profile-chart")]
+    .forEach((el) => {
+      const rect = el?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      rightEdge = rightEdge === null ? rect.left : Math.min(rightEdge, rect.left);
+    });
+  if (rightEdge !== null) {
+    viewport.style.setProperty(
+      "--hud-bottom-right-inset",
+      `${Math.max(0, window.innerWidth - rightEdge).toFixed(1)}px`,
+    );
+  }
+}
+
+function ensureBottomHudSync() {
+  if (!bottomHudSyncBound) {
+    bottomHudSyncBound = true;
+    window.addEventListener("resize", syncBottomHudInsets);
+  }
+  if (bottomHudResizeObserver || typeof ResizeObserver === "undefined") return;
+
+  const targets = [
+    document.querySelector(".hud-route-side-stack"),
+    document.querySelector(".hud-bottom-right-group"),
+    document.getElementById("upcoming-profile-chart"),
+  ].filter(Boolean);
+  if (targets.length === 0) return;
+
+  bottomHudResizeObserver = new ResizeObserver(() => syncBottomHudInsets());
+  targets.forEach((el) => bottomHudResizeObserver.observe(el));
 }
 
 export { updateRouteProgressHud };
