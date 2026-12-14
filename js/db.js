@@ -1,7 +1,7 @@
 /* db.js - IndexedDB Manager for RodilloInt Web */
 import { sanitizeName } from "./utils/sanitize.js";
 import { t } from "./core/i18n.js";
-import { encryptBackupJson, DEFAULT_BACKUP_PASSWORD } from "./utils/backupCrypto.js";
+import { encryptBackupJson, TRANSPARENT_BACKUP_KEY } from "./utils/backupCrypto.js";
 import {
   planUserMerge,
   planSessionMerge,
@@ -700,7 +700,7 @@ export async function exportAllData({ automatic = false, scope = 'all', sessionI
   const plain = JSON.stringify(exportData, null, 2);
   const effectivePassword =
     password === undefined
-      ? (unencrypted ? null : DEFAULT_BACKUP_PASSWORD)
+      ? (unencrypted ? null : TRANSPARENT_BACKUP_KEY)
       : password;
   let blob;
   let filename;

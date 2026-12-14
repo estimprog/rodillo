@@ -2771,6 +2771,7 @@
             <div class="history-list" id="history-items-container">
                 <!-- Populated dynamically -->
                 <div
+                    id="history-empty-placeholder"
                     class="glass-card"
                     style="
                         text-align: center;
@@ -2819,7 +2820,7 @@
                 align-items: center;
                 gap: 24px;
             ">
-                <button class="btn btn-link" style="
+                <button id="btn-stats-prev-year" class="btn btn-link" style="
                     padding: 4px 8px; 
                     font-size: 40px; 
                     color: white;
@@ -2830,7 +2831,7 @@
                 "
                 aria-label="Año anterior">←</button>
                 <span class="year-display" style="font-size: 36px; font-weight: 600; text-align: center;">2026</span>
-                <button class="btn btn-link" style="
+                <button id="btn-stats-next-year" class="btn btn-link" style="
                     padding: 4px 8px; 
                     font-size: 40px; 
                     color: white;
@@ -3059,7 +3060,7 @@
                 </section>
             </section>
 
-            <div class="glass-card" style="margin-bottom: 24px">
+            <div id="stats-performance-card" class="glass-card" style="margin-bottom: 24px">
                 <h3 style="font-size: 16px; margin-bottom: 12px; color: white">
                     Progreso de Rendimiento
                 </h3>
@@ -3635,7 +3636,7 @@
                   <label for="setting-google-auto-sync" style="font-size: 0.9rem; opacity: 0.8;">Sincronización automática con Google Drive (cuando esté conectado)</label>
                 </div>
                 <p class="backup-help-text">
-                  Guarda un backup del usuario actual en tu propia cuenta de Google Drive (carpeta oculta de la app). Requiere autorizar la cuenta.
+                  Guarda un backup del usuario actual en tu propia cuenta de Google Drive (carpeta oculta de la app). Requiere autorizar la cuenta. El archivo se cifra con la clave interna de la app: la protección real es el acceso a tu cuenta de Google.
                 </p>
               </div>
 
@@ -3645,7 +3646,7 @@
               </div>
               <div id="backup-last-status" class="backup-last-status">El estado de la descarga aparecerá aquí después del primer backup.</div>
               <p class="backup-help-text">
-                Los backups contienen datos personales y deportivos y no están cifrados. Guárdalos en un lugar seguro y no los compartas públicamente.
+                Los backups contienen datos personales y deportivos. Se cifran por defecto con una clave interna de la app que solo evita la lectura casual: si necesitas confidencialidad real, indica una contraseña al exportar. Guárdalos en un lugar seguro y no los compartas públicamente.
               </p>
 
               <details class="backup-advanced-options">

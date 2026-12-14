@@ -809,6 +809,50 @@ export function translateDashboardUi({ t, updateFullscreenButton }) {
     document.querySelectorAll("#screen-summary .summary-num-title").forEach((el, i) => {
       if (summaryTitles[i]) el.textContent = summaryTitles[i];
     });
+    // Pantallas de Historial y Progreso (textos estáticos del HTML)
+    const setText = (selector, key) => {
+      const el = document.querySelector(selector);
+      if (el) el.textContent = t(key);
+    };
+    setText("#screen-history .page-heading-row + p", "historyIntro");
+    setText("#history-empty-placeholder", "historyEmpty");
+    setText("#btn-history-back", "backToHome");
+    setText("#screen-stats .page-heading-row h2", "statsHeading");
+    setText("#screen-stats .page-heading-row + p", "statsIntro");
+    setText("#btn-stats-back-top", "backBtn");
+    setText("#training-calendar-heading", "calendarTitle");
+    setText("#training-calendar-heading + p", "calendarDesc");
+    setText("#btn-calendar-today", "calendarToday");
+    setText("#btn-stats-back", "backToHome");
+    const monthHeading = document.querySelector("#training-month-summary")?.closest("article")?.querySelector("h4");
+    if (monthHeading) monthHeading.textContent = t("monthSummaryHeading");
+    const statsLabels = [
+      "statsLabelSessions",
+      "statsLabelDistance",
+      "statsLabelTime",
+      "statsLabelAvgSpeed",
+      "statsLabelAscent",
+      "statsLabelAvgPower",
+      "statsLabelMaxPowerYear",
+      "statsLabelMaxPower",
+    ];
+    document.querySelectorAll("#screen-stats .glass-card > span").forEach((el, i) => {
+      if (statsLabels[i]) el.textContent = t(statsLabels[i]);
+    });
+    const statsBottomCard = document.getElementById("stats-performance-card");
+    if (statsBottomCard) {
+      const bottomTitle = statsBottomCard.querySelector("h3");
+      const bottomBody = statsBottomCard.querySelector("p");
+      if (bottomTitle) bottomTitle.textContent = t("performanceProgressHeading");
+      if (bottomBody) bottomBody.textContent = t("performanceProgressBody");
+    }
+    const prevMonthBtn = document.getElementById("btn-calendar-previous");
+    if (prevMonthBtn) prevMonthBtn.setAttribute("aria-label", t("calendarPreviousAria"));
+    const nextMonthBtn = document.getElementById("btn-calendar-next");
+    if (nextMonthBtn) nextMonthBtn.setAttribute("aria-label", t("calendarNextAria"));
+    const calendarGrid = document.getElementById("training-calendar-grid");
+    if (calendarGrid) calendarGrid.setAttribute("aria-label", t("calendarGridAria"));
+
     // El botón de pantalla completa tiene texto dinámico según el estado
     updateFullscreenButton();
 }

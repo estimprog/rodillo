@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://estimprog.github.io/rodillo/sitemap.xml

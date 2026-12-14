@@ -486,7 +486,7 @@ function renderRadioItem(body, s) {
 
 export async function loadRadioExplorer(query = "") {
   const body = document.getElementById("audio-explorer-content");
-  if (body) body.innerHTML = '<p class="audio-explorer-status">" + tr("audioLoadingStations") + "</p>';
+  if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingStations")}</p>`;
   try {
     let stations;
     const q = (query || "").trim();
@@ -502,7 +502,7 @@ export async function loadRadioExplorer(query = "") {
     if (body) {
       body.innerHTML = "";
       if (_radioStations.length === 0) {
-        body.innerHTML = '<p class="audio-explorer-status">" + tr("audioNoStations") + "</p>';
+        body.innerHTML = `<p class="audio-explorer-status">${tr("audioNoStations")}</p>`;
       } else {
         if (_showOnlyFavs) {
           const favHeader = document.createElement("p");
@@ -526,7 +526,7 @@ export async function loadRadioExplorer(query = "") {
 
 export async function loadPodcastsExplorer(query = "ciclismo") {
   const body = document.getElementById("audio-explorer-content");
-  if (body) body.innerHTML = '<p class="audio-explorer-status">" + tr("audioLoadingPodcasts") + "</p>';
+  if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingPodcasts")}</p>`;
   try {
     let episodes;
     if (_showOnlyFavs) {
@@ -539,7 +539,7 @@ export async function loadPodcastsExplorer(query = "ciclismo") {
     if (body) {
       body.innerHTML = "";
       if (!episodes || episodes.length === 0) {
-        body.innerHTML = '<p class="audio-explorer-status">" + tr("audioNoPodcasts") + "</p>';
+        body.innerHTML = `<p class="audio-explorer-status">${tr("audioNoPodcasts")}</p>`;
         return episodes;
       }
       for (const ep of episodes) {

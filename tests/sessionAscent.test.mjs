@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { aggregateSessionMetrics } from "../js/ui/calendarView.js";
+import { aggregateSessionMetrics } from "../js/core/sessionMetrics.js";
 
 function buildSession(overrides = {}) {
   return {

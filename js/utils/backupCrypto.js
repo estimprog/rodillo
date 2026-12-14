@@ -3,9 +3,12 @@
 
 const ITERATIONS = 100000;
 
-// Clave por defecto para cifrado transparente de backups (sin contraseña de usuario).
-// Nota: al estar en el cliente, no es un secreto real; protege frente a acceso casual/terceros.
-export const DEFAULT_BACKUP_PASSWORD = "RodilloInt-Default-Backup-Key-2026-DoNotShare";
+// Clave de cifrado transparente de backups (sin contraseña de usuario).
+// IMPORTANTE: al estar en el cliente, NO es un secreto: cualquiera con acceso al
+// código puede descifrar el backup. Solo evita la lectura casual. Para
+// confidencialidad real hay que exportar con una contraseña propia del usuario.
+// Se conserva el valor histórico para poder descifrar backups ya existentes.
+export const TRANSPARENT_BACKUP_KEY = "RodilloInt-Default-Backup-Key-2026-DoNotShare";
 
 function bytesToBase64(bytes) {
   let binary = "";

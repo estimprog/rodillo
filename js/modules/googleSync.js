@@ -1,7 +1,7 @@
 import { state, saveStateToLocalStorage, loadStateFromLocalStorage } from "./state.js";
 import { showToast, showConfirm } from "./toast.js";
 import { DbManager } from "../db.js";
-import { encryptBackupJson, decryptBackupJson, isEncryptedBackup, DEFAULT_BACKUP_PASSWORD } from "../utils/backupCrypto.js";
+import { encryptBackupJson, decryptBackupJson, isEncryptedBackup, TRANSPARENT_BACKUP_KEY } from "../utils/backupCrypto.js";
 import { t } from "../core/i18n.js";
 import { loadProfilesGrid, selectUser } from "../ui/userView.js";
 
@@ -538,8 +538,9 @@ export async function pushToDrive({ silent = false } = {}) {
 
     if (!silent) showToast(`Subiendo backup de ${backupDescription} a Google Drive...`, "info");
 
-    // Cifrado por defecto (clave de la app) para proteger datos en Drive.
-    const encrypted = await encryptBackupJson(json, DEFAULT_BACKUP_PASSWORD);
+    // Cifrado con la clave interna de la app: evita lectura casual del archivo,
+    // pero no es un secreto (la protección real en Drive es la cuenta de Google).
+    const encrypted = await encryptBackupJson(json, TRANSPARENT_BACKUP_KEY);
     json = JSON.stringify(encrypted);
 
     let file = await findBackupFile();
@@ -622,7 +623,7 @@ export async function pullFromDrive({ silent = false } = {}) {
       throw new Error("El backup de Google Drive no es JSON válido.");
     }
     if (isEncryptedBackup(parsed)) {
-      const plain = await decryptBackupJson(parsed, DEFAULT_BACKUP_PASSWORD);
+      const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
       parsed = JSON.parse(plain);
     }
 
@@ -654,9 +655,16 @@ export function updateGoogleLinkStatus() {
     return;
   }
   const isLinked = Boolean(state.currentUser.googleEmail);
-  statusEl.innerHTML = isLinked
-    ? `<span style="color: #8ab4f8; font-weight: 500;">🔗 ${state.currentUser.googleEmail}</span>`
-    : `<span style="color: var(--text-muted);">💾 Perfil local (sin vincular)</span>`;
+  if (isLinked) {
+    // textContent: el email puede venir de un backup importado y no debe interpretarse como HTML.
+    const linked = document.createElement("span");
+    linked.style.color = "#8ab4f8";
+    linked.style.fontWeight = "500";
+    linked.textContent = `🔗 ${state.currentUser.googleEmail}`;
+    statusEl.replaceChildren(linked);
+  } else {
+    statusEl.innerHTML = `<span style="color: var(--text-muted);">💾 Perfil local (sin vincular)</span>`;
+  }
 
   if (linkBtn) linkBtn.textContent = isLinked ? "Cambiar cuenta Google" : "Vincular Google";
   if (unlinkBtn) unlinkBtn.style.display = isLinked ? "inline-flex" : "none";
@@ -842,7 +850,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
               throw new Error("El backup de Google Drive no es JSON válido.");
             }
             if (isEncryptedBackup(parsed)) {
-              const plain = await decryptBackupJson(parsed, DEFAULT_BACKUP_PASSWORD);
+              const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
               parsed = JSON.parse(plain);
             }
             const mergeResult = await DbManager.mergeBackupData(parsed);

@@ -8,64 +8,21 @@ import { sanitizeName } from '../utils/sanitize.js';
 import { showToast, showConfirm } from '../modules/toast.js';
 import { promptResumeRoute } from '../ui/modals.js';
 import { sliceRouteSegment } from './routeLibrary.js';
+import {
+  formatDateKey,
+  getSessionDurationSeconds,
+  getSessionAscent,
+  getCompletedSessions,
+  aggregateSessionMetrics,
+  formatActiveDuration,
+} from './sessionMetrics.js';
+import { t, getLanguage, subscribeLanguageChange } from './i18n.js';
 
 // ──────────────────────────────────────────────
 // Helpers internos
 // ──────────────────────────────────────────────
 
-function formatDateKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getSessionDurationSeconds(session) {
-  const activeDuration = Number(session.activeDuration);
-  if (Number.isFinite(activeDuration) && activeDuration >= 0) return activeDuration;
-  return Math.max(0, (Number(session.endTime) - Number(session.startTime)) / 1000);
-}
-
-function getSessionAscent(session) {
-  const doneAscent = Number(session.totalAscent);
-  if (
-    session.totalAscent !== null &&
-    session.totalAscent !== undefined &&
-    Number.isFinite(doneAscent)
-  ) {
-    return Math.max(0, doneAscent);
-  }
-  // Sesiones antiguas: no se guardaba el desnivel hecho; se aproxima con el de la ruta.
-  return Math.max(0, Number(session.routeTotalAscent) || 0);
-}
-
-function getCompletedSessions(sessions) {
-  return (sessions || []).filter((s) => {
-    const startTime = Number(s.startTime);
-    return Boolean(s.endTime) && Number.isFinite(startTime);
-  });
-}
-
-function aggregateSessionMetrics(sessions) {
-  return sessions.reduce(
-    (acc, session) => {
-      acc.sessions += 1;
-      acc.distance += Math.max(0, Number(session.totalDistance) || 0);
-      // Desnivel realmente hecho en la sesión; routeTotalAscent solo para sesiones antiguas
-      acc.ascent += getSessionAscent(session);
-      acc.duration += getSessionDurationSeconds(session);
-      return acc;
-    },
-    { sessions: 0, distance: 0, duration: 0, ascent: 0 }
-  );
-}
-
-function formatActiveDuration(durationSeconds) {
-  const totalMinutes = Math.floor(Math.max(0, durationSeconds) / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
-}
+// Las métricas puras de sesiones viven en ./sessionMetrics.js
 
 function getWeekStartMonday(date) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -97,13 +54,13 @@ let calendarSessions = [];
 let selectedComparisonIds = [];
 
 const SESSION_COMPARISON_METRICS = [
-  { key: 'totalDistance', label: 'Distancia', unit: ' km', decimals: 2 },
-  { key: 'activeDuration', label: 'Tiempo activo', unit: ' s', decimals: 0 },
-  { key: 'averagePower', label: 'Potencia media', unit: ' W', decimals: 0 },
-  { key: 'normalizedPower', label: 'Potencia normalizada', unit: ' W', decimals: 0 },
-  { key: 'averageHeartRate', label: 'Pulso medio', unit: ' bpm', decimals: 0 },
-  { key: 'tss', label: 'Carga (TSS)', unit: '', decimals: 0 },
-  { key: 'ascent', label: 'Desnivel positivo', unit: ' m', decimals: 0 },
+  { key: 'totalDistance', labelKey: 'statDistance', unit: ' km', decimals: 2 },
+  { key: 'activeDuration', labelKey: 'historyMetricActiveTime', unit: ' s', decimals: 0 },
+  { key: 'averagePower', labelKey: 'hudAvgPower', unit: ' W', decimals: 0 },
+  { key: 'normalizedPower', labelKey: 'sumNP', unit: ' W', decimals: 0 },
+  { key: 'averageHeartRate', labelKey: 'hudAvgHr', unit: ' bpm', decimals: 0 },
+  { key: 'tss', labelKey: 'sumTss', unit: '', decimals: 0 },
+  { key: 'ascent', labelKey: 'historyMetricAscent', unit: ' m', decimals: 0 },
 ];
 
 function getComparisonMetricValue(session, key) {
@@ -159,11 +116,11 @@ function renderHistoryComparison(sessions) {
   const heading = document.createElement('div');
   heading.className = 'history-comparison-heading';
   const title = document.createElement('h3');
-  title.textContent = 'Comparación de sesiones';
+  title.textContent = t('historyComparisonTitle');
   const clearButton = document.createElement('button');
   clearButton.className = 'btn btn-dark btn-sm';
   clearButton.type = 'button';
-  clearButton.textContent = 'Quitar selección';
+  clearButton.textContent = t('historyComparisonClear');
   clearButton.addEventListener('click', () => {
     selectedComparisonIds = [];
     void loadHistoryList();
@@ -173,7 +130,7 @@ function renderHistoryComparison(sessions) {
 
   if (selected.length === 1) {
     const hint = document.createElement('p');
-    hint.textContent = 'Selecciona otra sesión finalizada para ver las diferencias.';
+    hint.textContent = t('historyComparisonHint');
     panel.appendChild(hint);
     return;
   }
@@ -182,12 +139,12 @@ function renderHistoryComparison(sessions) {
   table.className = 'history-comparison-table';
   const header = document.createElement('thead');
   const headerRow = document.createElement('tr');
-  ['Métrica', ...selected.map((session) =>
-    new Date(session.startTime).toLocaleString('es-ES', {
+  [t('historyComparisonMetric'), ...selected.map((session) =>
+    new Date(session.startTime).toLocaleString(getLanguage(), {
       dateStyle: 'short',
       timeStyle: 'short',
     })
-  ), 'Diferencia'].forEach((label) => {
+  ), t('historyComparisonDifference')].forEach((label) => {
     const cell = document.createElement('th');
     cell.textContent = label;
     headerRow.appendChild(cell);
@@ -203,7 +160,7 @@ function renderHistoryComparison(sessions) {
     const row = document.createElement('tr');
     const labelCell = document.createElement('th');
     labelCell.scope = 'row';
-    labelCell.textContent = metric.label;
+    labelCell.textContent = t(metric.labelKey);
     row.appendChild(labelCell);
     values.forEach((value) => {
       const cell = document.createElement('td');
@@ -239,14 +196,14 @@ export async function loadHistoryList() {
     if (sessions.length === 0) {
       container.innerHTML = `
         <div class="glass-card" style="text-align: center; padding: 40px; color: var(--text-secondary);">
-          No se han registrado sesiones de entrenamiento en tu perfil.
+          ${t('historyEmptyProfile')}
         </div>
       `;
       return;
     }
 
     sessions.forEach((s) => {
-      const date = new Date(s.startTime).toLocaleDateString('es-ES', {
+      const date = new Date(s.startTime).toLocaleDateString(getLanguage(), {
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
       });
       const totalDuration = s.endTime
@@ -257,14 +214,14 @@ export async function loadHistoryList() {
         : totalDuration;
       const sessionMode = s.mode || (s.gpxPath ? 'ROUTE' : 'MANUAL');
       const modeDetails = {
-        ROUTE: { label: 'Ruta', className: 'route' },
-        MANUAL: { label: 'Manual', className: 'manual' },
-        ERG: { label: 'Entrenamiento ERG', className: 'erg' },
-        TRADITIONAL: { label: 'Tradicional', className: 'traditional' },
+        ROUTE: { label: t('modeRouteLabel'), className: 'route' },
+        MANUAL: { label: t('modeManualLabel'), className: 'manual' },
+        ERG: { label: t('historyModeErg'), className: 'erg' },
+        TRADITIONAL: { label: t('historyModeTraditional'), className: 'traditional' },
       };
       const { label: modeText, className: modeClass } =
         modeDetails[sessionMode] || modeDetails.MANUAL;
-      const routeName = s.routeName || s.gpxPath || 'Ruta';
+      const routeName = s.routeName || s.gpxPath || t('modeRouteLabel');
       const isSelectedForComparison =
         selectedComparisonIds.includes(String(s.id));
 
@@ -273,38 +230,38 @@ export async function loadHistoryList() {
       card.innerHTML = `
         <div class="history-date-box">
           <span class="history-date">${date}</span>
-          <span class="history-type ${modeClass}">Modo: ${modeText}${s.gpxPath ? ` <span class="history-route-name" id="history-route-name-${s.id}"></span>` : ''}</span>
+          <span class="history-type ${modeClass}">${t('modeLabel', { mode: modeText })}${s.gpxPath ? ` <span class="history-route-name" id="history-route-name-${s.id}"></span>` : ''}</span>
         </div>
         <div class="history-details-row">
           <div class="history-stats-row">
             <div class="history-stat-unit">
-              <span class="history-stat-label">Distancia</span>
-              <span class="history-stat-value">${s.totalDistance.toFixed(2)} km</span>
+              <span class="history-stat-label">${t('statDistance')}</span>
+              <span class="history-stat-value">${(Number(s.totalDistance) || 0).toFixed(2)} km</span>
             </div>
             <div class="history-stat-unit">
-              <span class="history-stat-label">Actividad</span>
+              <span class="history-stat-label">${t('statActivity')}</span>
               <span class="history-stat-value">${activeDuration}</span>
             </div>
             <div class="history-stat-unit">
-              <span class="history-stat-label">Total sesión</span>
+              <span class="history-stat-label">${t('statTotalSession')}</span>
               <span class="history-stat-value">${totalDuration}</span>
             </div>
             <div class="history-stat-unit">
-              <span class="history-stat-label">Pot. Media</span>
-              <span class="history-stat-value">${s.averagePower} W</span>
+              <span class="history-stat-label">${t('statAvgPower')}</span>
+              <span class="history-stat-value">${Number(s.averagePower) || 0} W</span>
             </div>
           </div>
           <div class="history-actions">
             ${Array.isArray(s.routePoints) && s.routePoints.length > 0
-              ? `<button class="btn btn-primary history-repeat-route" id="btn-repeat-${s.id}">Repetir ruta</button>`
+              ? `<button class="btn btn-primary history-repeat-route" id="btn-repeat-${s.id}">${t('repeatRoute')}</button>`
               : ''}
             ${s.endTime
-              ? `<button class="btn btn-secondary history-compare-session" data-session-id="${s.id}" aria-pressed="${isSelectedForComparison}">${isSelectedForComparison ? '✓ Comparando' : 'Comparar'}</button>`
+              ? `<button class="btn btn-secondary history-compare-session" data-session-id="${s.id}" aria-pressed="${isSelectedForComparison}">${isSelectedForComparison ? t('historyComparing') : t('historyCompare')}</button>`
               : ''}
-            ${s.gpxPath ? `<button class="btn btn-dark history-rename-route" id="btn-rename-${s.id}">Renombrar</button>` : ''}
+            ${s.gpxPath ? `<button class="btn btn-dark history-rename-route" id="btn-rename-${s.id}">${t('renameBtn')}</button>` : ''}
             <button class="btn btn-secondary" id="btn-export-csv-${s.id}">CSV</button>
             <button class="btn btn-primary history-export-fit" id="btn-export-fit-${s.id}">FIT</button>
-            <button class="btn btn-danger history-delete-session" id="btn-del-${s.id}" aria-label="Eliminar sesión">×</button>
+            <button class="btn btn-danger history-delete-session" id="btn-del-${s.id}" aria-label="${t('historyDeleteSessionAria')}">×</button>
           </div>
         </div>
       `;
@@ -340,7 +297,7 @@ export async function loadHistoryList() {
             selectedComparisonIds =
               selectedComparisonIds.filter((id) => id !== sessionId);
           } else if (selectedComparisonIds.length >= 2) {
-            showToast('Puedes comparar hasta dos sesiones a la vez.', 'info');
+            showToast(t('historyCompareLimit'), 'info');
             return;
           } else {
             selectedComparisonIds.push(sessionId);
@@ -361,20 +318,20 @@ async function renameHistoryRoute(id) {
     const session = await DbManager.getSessionById(id);
     if (!session || !session.gpxPath) return;
     const currentName = session.routeName || session.gpxPath;
-    const newName = prompt('Nombre de la ruta:', currentName);
+    const newName = prompt(t('routeNamePrompt'), currentName);
     if (newName === null) return;
     const routeName = sanitizeName(newName, 120);
-    if (!routeName) { showToast('El nombre de la ruta no puede estar vacío.', 'warning'); return; }
+    if (!routeName) { showToast(t('toast.routeNameEmpty'), 'warning'); return; }
     await DbManager.updateSession({ ...session, routeName });
     await loadHistoryList();
   } catch (error) {
     console.error('Error renombrando la ruta histórica:', error);
-    showToast('No se pudo cambiar el nombre de la ruta.', 'error');
+    showToast(t('toast.routeRenameFailed'), 'error');
   }
 }
 
 export async function deleteHistorySession(id) {
-  const confirmDel = await showConfirm('¿Quieres eliminar permanentemente esta sesión de tu historial?');
+  const confirmDel = await showConfirm(t('confirmDeleteSession'));
   if (confirmDel) {
     try {
       await DbManager.deleteSession(id);
@@ -390,7 +347,7 @@ export async function repeatRouteFromHistory(id) {
   try {
     const session = await DbManager.getSessionById(id);
     if (!session || !Array.isArray(session.routePoints) || session.routePoints.length === 0) {
-      showToast('Esta sesión no contiene una copia reutilizable de la ruta.', 'info');
+      showToast(t('toast.sessionNoReusableCopy'), 'info');
       return;
     }
 
@@ -407,7 +364,7 @@ export async function repeatRouteFromHistory(id) {
     const isCompleted = totalRouteKm <= 0 || completedKm >= (totalRouteKm - 0.4);
 
     let startKm = 0;
-    const baseName = session.routeName || session.gpxPath || `Ruta histórica ${id}`;
+    const baseName = session.routeName || session.gpxPath || t('historyRouteHistorical', { id });
 
     if (!isCompleted && completedKm >= 0.2) {
       const choice = await promptResumeRoute({
@@ -423,7 +380,7 @@ export async function repeatRouteFromHistory(id) {
     }
 
     state.currentMode = 'ROUTE';
-    state.gpxFilename = session.gpxPath || `Ruta histórica ${id}.gpx`;
+    state.gpxFilename = session.gpxPath || `${t('historyRouteHistorical', { id })}.gpx`;
     state.routeLoadedFromHistory = true;
 
     // Cache original route
@@ -447,11 +404,11 @@ export async function repeatRouteFromHistory(id) {
         state.routeElevations = segment.elevations;
         state.routeDistances = segment.distances;
         state.routeTotalAscent = segment.totalAscent;
-        state.routeName = `${baseName} (Continuación Km ${segment.startKm.toFixed(1)} → ${segment.endKm.toFixed(1)})`;
+        state.routeName = `${baseName} ${t('historyRouteContinuation', { start: segment.startKm.toFixed(1), end: segment.endKm.toFixed(1) })}`;
         state.currentRouteIndex = 0;
         state.routeSegmentOffsetKm = segment.startKm;
         state.routeOriginalTotalKm = segment.originalTotalKm;
-        showToast(`Continuando ruta desde el Km ${segment.startKm.toFixed(1)} (${segment.segmentDistance.toFixed(1)} km restantes)`, 'success');
+        showToast(t('continueRouteFromKm', { km: segment.startKm.toFixed(1), remaining: segment.segmentDistance.toFixed(1) }), 'success');
       } else {
         state.routePoints = points;
         state.routeElevations = elevations;
@@ -476,7 +433,7 @@ export async function repeatRouteFromHistory(id) {
     if (window._navigateTo) window._navigateTo('connections');
   } catch (error) {
     console.error('Error al repetir la ruta histórica:', error);
-    showToast('No se pudo cargar la ruta seleccionada.', 'error');
+    showToast(t('toast.routeLoadFailed'), 'error');
   }
 }
 
@@ -485,7 +442,7 @@ export async function openHistoricalSessionSummary(id, returnScreen = 'history')
     const session = await DbManager.getSessionById(id);
     const telemetry = await DbManager.getSensorDataForSession(id);
 
-    if (!session) { showToast('No se encontró la sesión seleccionada.', 'error'); return; }
+    if (!session) { showToast(t('toast.sessionNotFound'), 'error'); return; }
 
     const totalDurationSeconds = session.endTime
       ? Math.max(0, (session.endTime - session.startTime) / 1000) : 0;
@@ -542,7 +499,7 @@ export async function openHistoricalSessionSummary(id, returnScreen = 'history')
     if (window._renderSummaryRoute) window._renderSummaryRoute(session, distance);
   } catch (e) {
     console.error('Error loading historical session summary:', e);
-    showToast('No se pudo abrir el resumen de la sesión.', 'error');
+    showToast(t('toast.summaryOpenFailed'), 'error');
   }
 }
 
@@ -552,12 +509,12 @@ export async function checkPendingSessions() {
   const pending = sessions.find((s) => !s.endTime);
   if (pending) {
     if (await showConfirm(
-      'Parece que tienes una sesión de entrenamiento incompleta. ¿Quieres recuperarla y guardarla?',
-      'Recuperar sesión', 'primary'
+      t('recoverSessionPrompt'),
+      t('recoverSessionBtn'), 'primary'
     )) {
       pending.endTime = Date.now();
       await DbManager.updateSession(pending);
-      showToast('Sesión recuperada con éxito.', 'success');
+      showToast(t('toast.sessionRecovered'), 'success');
     } else {
       await DbManager.deleteSession(pending.id);
       await DbManager.deleteDataForSession(pending.id);
@@ -573,14 +530,14 @@ export async function downloadSpecificHistoryCsv(id) {
   try {
     const session = await DbManager.getSessionById(id);
     const data = await DbManager.getSensorDataForSession(id);
-    if (!session || data.length === 0) { showToast('Esta sesión no posee datos de telemetría exportables.', 'warning'); return; }
-    const userName = state.currentUser ? state.currentUser.name : 'Usuario';
+    if (!session || data.length === 0) { showToast(t('toast.exportNoTelemetryData'), 'warning'); return; }
+    const userName = state.currentUser ? state.currentUser.name : t('unknownUser');
     if (!GpxManager.exportSessionCsv(session, data, userName)) {
-      showToast('No se pudo generar el archivo CSV de esta sesión.', 'error');
+      showToast(t('toast.exportCsvFailed'), 'error');
     }
   } catch (error) {
     console.error('Error exportando CSV histórico:', error);
-    showToast('No se pudo exportar el CSV de esta sesión.', 'error');
+    showToast(t('toast.exportCsvFailed'), 'error');
   }
 }
 
@@ -588,14 +545,14 @@ export async function downloadSpecificHistoryFit(id) {
   try {
     const session = await DbManager.getSessionById(id);
     const data = await DbManager.getSensorDataForSession(id);
-    if (!session || data.length === 0) { showToast('Esta sesión no posee datos de telemetría exportables.', 'warning'); return; }
-    const userName = state.currentUser ? state.currentUser.name : 'Usuario';
+    if (!session || data.length === 0) { showToast(t('toast.exportNoTelemetryData'), 'warning'); return; }
+    const userName = state.currentUser ? state.currentUser.name : t('unknownUser');
     if (!GpxManager.exportSessionFit(session, data, userName)) {
-      showToast('No se pudo generar el archivo FIT de esta sesión.', 'error');
+      showToast(t('toast.exportFitFailed'), 'error');
     }
   } catch (error) {
     console.error('Error exportando FIT histórico:', error);
-    showToast('No se pudo exportar el FIT de esta sesión.', 'error');
+    showToast(t('toast.exportFitFailed'), 'error');
   }
 }
 
@@ -608,10 +565,10 @@ function renderPeriodSummaryMetrics(container, sessions) {
   const metrics = aggregateSessionMetrics(sessions);
   container.replaceChildren();
   [
-    ['Sesiones', String(metrics.sessions)],
-    ['Distancia', `${metrics.distance.toFixed(1)} km`],
-    ['Tiempo activo', formatActiveDuration(metrics.duration)],
-    ['Desnivel +', `${Math.round(metrics.ascent)} m`],
+    [t('historyPeriodSessions'), String(metrics.sessions)],
+    [t('statDistance'), `${metrics.distance.toFixed(1)} km`],
+    [t('historyMetricActiveTime'), formatActiveDuration(metrics.duration)],
+    [t('hudElevation'), `${Math.round(metrics.ascent)} m`],
   ].forEach(([label, value]) => {
     const item = document.createElement('div');
     item.className = 'training-summary-metric';
@@ -631,9 +588,10 @@ function renderSelectedDaySessions(sessions) {
 
   const [y, m, d] = selectedCalendarDate.split('-').map(Number);
   const selectedDateObj = new Date(y, m - 1, d);
-  heading.textContent = `Sesiones del ${selectedDateObj.toLocaleDateString('es-ES', {
+  const selectedDateText = selectedDateObj.toLocaleDateString(getLanguage(), {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  })}`;
+  });
+  heading.textContent = t('historySessionsOfDay', { date: selectedDateText });
 
   const daySessions = sessions
     .filter((s) => formatDateKey(new Date(Number(s.startTime))) === selectedCalendarDate)
@@ -643,7 +601,7 @@ function renderSelectedDaySessions(sessions) {
   if (daySessions.length === 0) {
     const p = document.createElement('p');
     p.className = 'training-calendar-empty';
-    p.textContent = 'No hay sesiones finalizadas en este día.';
+    p.textContent = t('historyNoSessionsDay');
     container.append(p);
     return;
   }
@@ -654,14 +612,14 @@ function renderSelectedDaySessions(sessions) {
     article.style.cursor = 'pointer';
     article.setAttribute('role', 'button');
     article.setAttribute('tabindex', '0');
-    article.title = 'Haz clic para ver el resumen de esta sesión';
+    article.title = t('historyOpenSessionTitle');
 
     const details = document.createElement('div');
     details.className = 'training-day-session-details';
     const strong = document.createElement('strong');
-    strong.textContent = session.routeName || (session.gpxPath ? 'Ruta' : 'Sesión manual');
+    strong.textContent = session.routeName || (session.gpxPath ? t('modeRouteLabel') : t('historyManualSession'));
     const timeSpan = document.createElement('span');
-    timeSpan.textContent = new Date(Number(session.startTime)).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    timeSpan.textContent = new Date(Number(session.startTime)).toLocaleTimeString(getLanguage(), { hour: '2-digit', minute: '2-digit' });
     details.append(strong, timeSpan);
 
     const metricsDiv = document.createElement('div');
@@ -680,7 +638,7 @@ function renderSelectedDaySessions(sessions) {
     actionSpan.style.color = 'var(--accent-green, #10b981)';
     actionSpan.style.fontWeight = '600';
     actionSpan.style.marginLeft = 'auto';
-    actionSpan.textContent = 'Ver detalle →';
+    actionSpan.textContent = t('historyViewDetail');
     metricsDiv.append(actionSpan);
     article.append(details, metricsDiv);
 
@@ -707,8 +665,8 @@ function renderTrainingCalendar() {
   const totalDaysToShow = Math.ceil((firstDayWeekdayOffset + lastDayOfMonth.getDate()) / 7) * 7;
   const completedSessions = getCompletedSessions(calendarSessions);
 
-  const rawMonthName = firstDayOfMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-  monthLabel.textContent = rawMonthName.charAt(0).toLocaleUpperCase('es-ES') + rawMonthName.slice(1);
+  const rawMonthName = firstDayOfMonth.toLocaleDateString(getLanguage(), { month: 'long', year: 'numeric' });
+  monthLabel.textContent = rawMonthName.charAt(0).toLocaleUpperCase(getLanguage()) + rawMonthName.slice(1);
 
   const monthSessions = completedSessions.filter((s) => {
     const d = new Date(Number(s.startTime));
@@ -729,18 +687,25 @@ function renderTrainingCalendar() {
   });
   const weekHeading = document.getElementById('training-week-heading');
   if (weekHeading) {
-    weekHeading.textContent = `Semana ${weekStart.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${weekEnd.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
+    weekHeading.textContent = t('historyWeekHeading', {
+      start: weekStart.toLocaleDateString(getLanguage(), { day: 'numeric', month: 'short' }),
+      end: weekEnd.toLocaleDateString(getLanguage(), { day: 'numeric', month: 'short' }),
+    });
   }
   renderPeriodSummaryMetrics(document.getElementById('training-week-summary'), weekSessions);
 
   grid.replaceChildren();
-  ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach((weekday) => {
+  const weekdayFormatter = new Intl.DateTimeFormat(getLanguage(), { weekday: 'narrow' });
+  const weekStartForLabels = getWeekStartMonday(new Date());
+  for (let i = 0; i < 7; i++) {
+    const weekdayDate = new Date(weekStartForLabels);
+    weekdayDate.setDate(weekStartForLabels.getDate() + i);
     const sp = document.createElement('span');
     sp.className = 'training-calendar-weekday';
     sp.setAttribute('aria-hidden', 'true');
-    sp.textContent = weekday;
+    sp.textContent = weekdayFormatter.format(weekdayDate);
     grid.append(sp);
-  });
+  }
 
   const todayKey = formatDateKey(new Date());
   for (let i = 0; i < totalDaysToShow; i++) {
@@ -755,9 +720,12 @@ function renderTrainingCalendar() {
     btn.className = 'training-calendar-day';
     btn.dataset.calendarDate = dateKey;
     btn.setAttribute('aria-pressed', String(dateKey === selectedCalendarDate));
-    btn.setAttribute('aria-label', `${date.toLocaleDateString('es-ES', {
+    const dayAriaDate = date.toLocaleDateString(getLanguage(), {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    })}${daySessions.length ? `, ${daySessions.length} sesiones` : ''}`);
+    });
+    btn.setAttribute('aria-label', daySessions.length
+      ? `${dayAriaDate}, ${t('historySessionsCount', { count: daySessions.length })}`
+      : dayAriaDate);
 
     if (date.getMonth() !== month) btn.classList.add('outside-month');
     if (dateKey === selectedCalendarDate) btn.classList.add('selected');
@@ -772,7 +740,7 @@ function renderTrainingCalendar() {
       const actSpan = document.createElement('span');
       actSpan.className = 'training-calendar-day-activity';
       const totalKm = daySessions.reduce((acc, s) => acc + (Number(s.totalDistance) || 0), 0);
-      actSpan.textContent = `${daySessions.length} ses. · ${totalKm.toFixed(0)} km`;
+      actSpan.textContent = t('historyCalendarDayActivity', { sessions: daySessions.length, km: totalKm.toFixed(0) });
       btn.append(actSpan);
     }
     btn.addEventListener('click', () => selectTrainingCalendarDate(dateKey));
@@ -901,10 +869,12 @@ export async function loadProgressStats() {
     _yearNavCurrentYear = new Date().getFullYear();
     await updateStatsForYear(_yearNavCurrentYear, sessions);
 
-    const prevYearBtn = document.querySelector('.btn-link[aria-label="Año anterior"]');
-    const nextYearBtn = document.querySelector('.btn-link[aria-label="Siguiente año"]');
+    const prevYearBtn = document.getElementById('btn-stats-prev-year');
+    const nextYearBtn = document.getElementById('btn-stats-next-year');
     const yearDisplay = document.querySelector('.year-display');
 
+    if (prevYearBtn) prevYearBtn.setAttribute('aria-label', t('prevYearAria'));
+    if (nextYearBtn) nextYearBtn.setAttribute('aria-label', t('nextYearAria'));
     if (yearDisplay) yearDisplay.textContent = _yearNavCurrentYear;
     if (prevYearBtn) prevYearBtn.disabled = _yearNavCurrentYear <= 2015;
     if (nextYearBtn) nextYearBtn.disabled = _yearNavCurrentYear >= 2100;
@@ -933,9 +903,20 @@ export async function loadProgressStats() {
     }
   } catch (e) {
     console.error(e);
-    showToast("Error al cargar las estadísticas del año.", "error");
+    showToast(t('historyStatsLoadError'), "error");
   }
 }
+
+// Al cambiar de idioma, re-renderiza las pantallas dinámicas abiertas para que
+// fechas, meses y etiquetas generadas usen el idioma nuevo.
+subscribeLanguageChange(() => {
+  if (document.getElementById('screen-history')?.classList.contains('active')) {
+    void loadHistoryList();
+  }
+  if (document.getElementById('screen-stats')?.classList.contains('active')) {
+    void loadProgressStats();
+  }
+});
 
 // Exponer descarga desde historial globalmente (acceso desde index.html onclick)
 window.downloadSpecificHistoryCsv = downloadSpecificHistoryCsv;

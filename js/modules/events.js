@@ -21,7 +21,7 @@ import {
   previewImportData,
 } from "../db.js";
 import { DEFAULT_VIRTUAL_GEAR, clampVirtualGear } from "./virtualGears.js";
-import { isEncryptedBackup, decryptBackupJson, DEFAULT_BACKUP_PASSWORD } from "../utils/backupCrypto.js";
+import { isEncryptedBackup, decryptBackupJson, TRANSPARENT_BACKUP_KEY } from "../utils/backupCrypto.js";
 import { showToast } from "./toast.js";
 import { t } from "../core/i18n.js";
 
@@ -76,7 +76,15 @@ async function startBackupDownload(options = {}) {
     const unencrypted = window.confirm(
       t("backupEncryptPrompt"),
     );
-    const status = await exportAllData({ ...options, unencrypted });
+    // Contraseña opcional: si se indica, el backup queda protegido de verdad.
+    // Si se deja vacía se usa la clave interna de la app (solo ofuscación).
+    let password;
+    if (!unencrypted) {
+      const entered = window.prompt(t("backupPasswordExportPrompt"));
+      if (entered === null) return null;
+      if (entered.trim()) password = entered.trim();
+    }
+    const status = await exportAllData({ ...options, unencrypted, password });
     formatBackupStatus(status);
     return status;
   } catch (error) {
@@ -850,7 +858,7 @@ export function bindEvents(handlers) {
             if (isEncryptedBackup(parsed)) {
               let plain = null;
               try {
-                plain = await decryptBackupJson(parsed, DEFAULT_BACKUP_PASSWORD);
+                plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
               } catch (e) {
                 const password = window.prompt(
                   t("backupPasswordPrompt"),

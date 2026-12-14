@@ -3,6 +3,7 @@
 // Extraído de app.js como fábrica con dependencias inyectadas.
 
 import { audioPlayer } from "../modules/audioPlayer.js";
+import { state } from "../modules/state.js";
 import {
   RemoteRoomClient,
   buildQrUrl,
