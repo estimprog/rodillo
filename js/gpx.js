@@ -1,19 +1,8 @@
 /* gpx.js - GPX/TCX Parser and Exporter for RodilloInt Web */
 
-/**
- * Calculates Haversine distance in km between two coordinate points
- */
-function calculateDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371.0; // Earth radius in km
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = 
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
+import { distanceBetweenCoordsKm } from "./utils/geo.js";
+
+const calculateDistance = distanceBetweenCoordsKm;
 
 /**
  * Parses a GPX or TCX file text and returns points, elevations, and cumulative distances

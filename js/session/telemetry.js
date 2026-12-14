@@ -178,22 +178,6 @@ function applyVirtualSpeedFactor(speedKph) {
 
 
 
-/**
- * Pendiente que se envia al rodillo para una pendiente base dada, compensando
- * el desarrollo de la marcha virtual activa y la velocidad del volante.
- */
-function getGearAdjustedSlope(baseSlope, gear = null) {
-  const activeGear = gear ?? (state.virtualGearsEnabled
-    ? state.virtualGear
-    : DEFAULT_VIRTUAL_GEAR);
-  return routeSimulation.coerceSlope(
-    calculateVirtualResistanceSlope(baseSlope, activeGear, {
-      flywheelSpeedKph: Number(state._lastRealSpeed) || 0,
-      userWeight: state.currentUser?.weight || 75,
-    }),
-  );
-}
-
 function onSpeedReceived(speedKph, hasWheelRevolution = speedKph > 0) {
   sensorConnections.onMetricReceived("speed");
   // Seguimiento de la velocidad real del rodillo (base para el modo hibrido en descenso)
