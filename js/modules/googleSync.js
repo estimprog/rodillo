@@ -309,7 +309,7 @@ async function findBackupFile() {
   }
 }
 
-export async function connectGoogle(forceSelectAccount = true) {
+export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_SCOPES_BASIC) {
   console.log("[GoogleSync] connectGoogle llamado");
   console.log("[GoogleSync] isConnecting:", isConnecting, "tokenClient:", !!tokenClient, "google:", !!window.google?.accounts?.oauth2);
 
@@ -344,10 +344,11 @@ export async function connectGoogle(forceSelectAccount = true) {
         throw new Error("Google Identity Services no cargó. Recarga la página.");
       }
     }
-    // Solo autenticación básica (sin permisos de Drive aún)
+    // Los scopes se deciden en cada flujo: básicos para solo identificar la
+    // cuenta, o con Drive cuando se va a leer/escribir el backup.
     // El timeout lo gestiona requestAccessToken (60s): si el popup tarda más que eso
     // se rechaza, pero no cortamos antes un login que el usuario aún está completando.
-    console.log("[GoogleSync] Llamando a requestAccessToken con scopes básicos:", GOOGLE_SCOPES_BASIC);
+    console.log("[GoogleSync] Llamando a requestAccessToken con scopes:", scopes);
 
     // Forzamos prompt: select_account para que GIS muestre el selector de cuentas
     // Esto es crítico al cambiar de cuenta después de un login exitoso con otra cuenta
@@ -357,11 +358,11 @@ export async function connectGoogle(forceSelectAccount = true) {
     for (let attempt = googleLoginRetryCount; attempt < MAX_GOOGLE_LOGIN_RETRIES; attempt++) {
       googleLoginRetryCount = attempt + 1; // Actualizar contador para próxima vez
 
-      await requestAccessToken(GOOGLE_SCOPES_BASIC, prompt);
+      await requestAccessToken(scopes, prompt);
 
       // Si llegamos aquí, el login fue exitoso
       await fetchAccountProfile();
-      drivePermissionsGranted = false;
+      drivePermissionsGranted = hasDriveScope() === true;
       saveGoogleSession();
       updateStatusUI();
       showToast(`Conectado a Google: ${accountEmail}`, "success");
@@ -498,7 +499,7 @@ export async function pushToDrive({ silent = false } = {}) {
     if (!accessToken) {
       if (!silent) {
         // Push manual desde botón de usuario: se permite conectar
-        await connectGoogle();
+        await connectGoogle(true, SCOPES);
       }
       if (!accessToken) return;
     }
@@ -602,32 +603,20 @@ export async function pullFromDrive({ silent = false } = {}) {
   if (indicator) indicator.textContent = "🔄";
   if (!silent) showGoogleLoading("Descargando backup de Google Drive…");
   try {
-    if (!accessToken) await connectGoogle();
+    // Un solo popup: si falta sesión o permiso de Drive, se piden juntos.
+    // Se hace antes de cualquier await para que el popup siga dentro del clic.
+    if (!accessToken || !drivePermissionsGranted) {
+      await connectGoogle(true, SCOPES);
+    }
     if (!accessToken) return;
 
-    const file = await findBackupFile();
-    if (!file) {
+    const restore = await restoreDriveBackupForAccount({ notify: !silent });
+    if (!restore.hadBackup) {
       if (!silent) showToast(t("toast.googleNoBackup"), "info");
       updateStatusUI();
       return;
     }
 
-    if (!silent) showToast(t("toast.googleSyncing"), "info");
-    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-    const text = await res.text();
-
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch (e) {
-      throw new Error("El backup de Google Drive no es JSON válido.");
-    }
-    if (isEncryptedBackup(parsed)) {
-      const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
-      parsed = JSON.parse(plain);
-    }
-
-    await DbManager.mergeBackupData(parsed);
     updateStatusUI();
     if (!silent) showToast(t("toast.googleBackupMerged"), "success");
 
@@ -636,7 +625,11 @@ export async function pullFromDrive({ silent = false } = {}) {
   } catch (error) {
     console.error("Error descargando backup de Google Drive:", error);
     updateStatusUI();
-    if (!silent) showToast(error?.message || "No se pudo descargar el backup de Google Drive.", "error");
+    if (error?.message === "DRIVE_PERMISSIONS_REQUIRED") {
+      if (!silent) showToast(t("googleConnectedNoDrive"), "warning");
+    } else if (!silent) {
+      showToast(error?.message || "No se pudo descargar el backup de Google Drive.", "error");
+    }
   } finally {
     if (!silent) hideGoogleLoading();
   }
@@ -795,6 +788,113 @@ export async function autoPushIfConnected() {
   }
 }
 
+/**
+ * Descarga el backup de Drive (si existe), lo fusiona con los datos locales y
+ * devuelve el perfil resultante, ya vinculado a la cuenta Google conectada.
+ * No muestra toasts de éxito: eso lo decide el flujo que lo llama.
+ *
+ * @returns {Promise<{ user: object|null, hadBackup: boolean }>}
+ *   `hadBackup` indica si la cuenta tenía backup; `user` es el perfil fusionado
+ *   (o null si el backup no permitió resolver ningún perfil).
+ */
+async function restoreDriveBackupForAccount({ notify = true } = {}) {
+  const file = await findBackupFile();
+  if (!file) return { user: null, hadBackup: false };
+
+  console.log("[GoogleSync] backup encontrado en Drive:", file.id, file.name);
+  if (notify) showToast(t("toast.googleSyncing"), "info");
+
+  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
+  const text = await res.text();
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    throw new Error("El backup de Google Drive no es JSON válido.");
+  }
+  if (isEncryptedBackup(parsed)) {
+    const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
+    parsed = JSON.parse(plain);
+  }
+  if (!parsed || parsed.format !== "RodilloInt backup") {
+    throw new Error("El backup de Google Drive no tiene un formato válido de RodilloInt.");
+  }
+
+  const backupUserId = Number(parsed.userId);
+  const backupUser = Array.isArray(parsed.users)
+    ? parsed.users.find((u) => Number(u.id) === backupUserId) || parsed.users[0]
+    : null;
+
+  // Si ya hay un perfil local vinculado a esta cuenta Google, forzamos que la
+  // fusión actualice ESE perfil (match por uuid) en lugar de insertar un
+  // duplicado. El id remoto no se toca: las sesiones lo usan para remapearse.
+  const localUsers = await DbManager.getAllUsers();
+  const linkedUser = localUsers.find((u) => u.googleEmail === accountEmail) || null;
+  if (linkedUser?.uuid && backupUser) {
+    backupUser.uuid = linkedUser.uuid;
+    // Es una restauración explícita: el perfil del backup debe actualizar los
+    // datos del perfil vinculado (peso, FTP, nombre…) aunque el local sea más
+    // reciente. Sin esto, un perfil vacío creado después ganaría a la fusión.
+    backupUser.updatedAt = Math.max(
+      Number(backupUser.updatedAt) || 0,
+      Number(linkedUser.updatedAt) || 0,
+    ) + 1;
+  }
+
+  const mergeResult = await DbManager.mergeBackupData(parsed);
+  // Refrescar el estado en memoria con los ajustes restaurados
+  // (Plato/Piñón, paneles…) antes de seleccionar el perfil.
+  loadStateFromLocalStorage();
+
+  const mergedId = backupUser
+    ? mergeResult?.userMap?.get(Number(backupUser.id))
+    : null;
+  let mergedUser = mergedId != null ? await DbManager.getUserById(mergedId) : null;
+  if (!mergedUser && linkedUser) {
+    mergedUser = await DbManager.getUserById(linkedUser.id);
+  }
+  if (!mergedUser) return { user: null, hadBackup: true };
+
+  // La cuenta Google del login debe quedar vinculada al perfil restaurado.
+  if (!mergedUser.googleEmail) {
+    mergedUser = { ...mergedUser, googleEmail: accountEmail, updatedAt: Date.now() };
+    await DbManager.updateUser(mergedUser);
+    mergedUser = await DbManager.getUserById(mergedUser.id);
+  } else if (mergedUser.googleEmail !== accountEmail) {
+    // El backup trae otro email vinculado: no pisarlo sin permiso.
+    const relink = await showConfirm(
+      `El backup restaurado pertenece al perfil "${mergedUser.name}", vinculado a ${mergedUser.googleEmail}.\n\n¿Quieres vincularlo también a la cuenta actual (${accountEmail})?`,
+      "Vincular a esta cuenta",
+      "primary"
+    );
+    if (relink) {
+      mergedUser = { ...mergedUser, googleEmail: accountEmail, updatedAt: Date.now() };
+      await DbManager.updateUser(mergedUser);
+      mergedUser = await DbManager.getUserById(mergedUser.id);
+    }
+  }
+
+  // Completar nombre/avatar desde la cuenta Google solo si faltan, igual que
+  // hace el flujo normal con un perfil ya vinculado.
+  const updates = {};
+  if (accountName && (!mergedUser.name || mergedUser.name === mergedUser.googleEmail?.split("@")[0])) {
+    updates.name = accountName;
+  }
+  const hasLocalAvatar = Boolean(mergedUser.avatarUrl || mergedUser.imageUri);
+  if (accountPicture && !hasLocalAvatar) {
+    updates.avatarUrl = accountPicture;
+    updates.imageUri = accountPicture;
+  }
+  if (Object.keys(updates).length > 0) {
+    await DbManager.updateUser({ ...mergedUser, ...updates, updatedAt: Date.now() });
+    mergedUser = await DbManager.getUserById(mergedUser.id);
+  }
+
+  console.log("[GoogleSync] perfil restaurado:", mergedUser.id, mergedUser.name, mergedUser.googleEmail);
+  return { user: mergedUser, hadBackup: true };
+}
+
 export async function syncGoogleOnUserScreen(expectedEmail = null) {
   console.log("[GoogleSync] syncGoogleOnUserScreen llamado, expectedEmail:", expectedEmail);
   showGoogleLoading("Conectando con Google…");
@@ -814,7 +914,9 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           finish();
           return;
         }
-        const connectResult = await connectGoogle();
+        // Un solo popup: login + permiso de Drive juntos, para poder restaurar
+        // el backup sin un segundo popup que el navegador podría bloquear.
+        const connectResult = await connectGoogle(true, SCOPES);
         console.log("[GoogleSync] sync accountEmail:", accountEmail, "token:", !!accessToken);
         if (!accessToken || !accountEmail) {
           // Si el usuario canceló el login, volver a la pantalla inicial sin mostrar error.
@@ -835,41 +937,14 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           return;
         }
 
-        // Intentar sincronizar backup de Drive (opcional: no bloquea si no hay permisos)
+        // Intentar restaurar el backup de Drive. Si existe, la fusión crea o
+        // actualiza el perfil con todos sus datos y se entra directamente con
+        // él; no se pregunta por crear un perfil vacío.
+        let restoredUser = null;
         try {
-          const file = await findBackupFile();
-          console.log("[GoogleSync] sync backup file:", file?.id, file?.name);
-          if (file) {
-            showToast(t("toast.googleSyncing"), "info");
-            const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-            const text = await res.text();
-            let parsed;
-            try {
-              parsed = JSON.parse(text);
-            } catch (e) {
-              throw new Error("El backup de Google Drive no es JSON válido.");
-            }
-            if (isEncryptedBackup(parsed)) {
-              const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
-              parsed = JSON.parse(plain);
-            }
-            const mergeResult = await DbManager.mergeBackupData(parsed);
-            // Refrescar el estado en memoria con los ajustes restaurados
-            // (Plato/Piñón, paneles…) antes de seleccionar el perfil.
-            loadStateFromLocalStorage();
-            showToast("Datos sincronizados desde Google Drive.", "success");
-
-            // Auto-vincular Google al perfil restaurado si aún no tiene email
-            // (porque provenía de un backup local sin cuenta Google).
-            const mergedUserId = mergeResult?.userMap?.get(Number(parsed.userId));
-            const mergedUser = mergedUserId
-              ? await DbManager.getUserById(mergedUserId)
-              : null;
-            if (mergedUser && !mergedUser.googleEmail) {
-              const updated = { ...mergedUser, googleEmail: accountEmail, updatedAt: Date.now() };
-              await DbManager.updateUser(updated);
-            }
-          } else {
+          const restore = await restoreDriveBackupForAccount();
+          restoredUser = restore.user;
+          if (!restore.hadBackup) {
             showToast(t("toast.googleNoPrevBackup"), "info");
           }
         } catch (driveError) {
@@ -879,6 +954,16 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           } else if (!driveError.message.includes("insufficientPermissions") && !driveError.message.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
             showToast(t("toast.googleSyncBackupFailed"), "warning");
           }
+        }
+
+        if (restoredUser) {
+          showToast(t("toast.googleDataSynced"), "success");
+          selectUser(restoredUser);
+          saveStateToLocalStorage();
+          if (window._loadDashboardHeader) window._loadDashboardHeader(state);
+          if (window._navigateTo) window._navigateTo("dashboard");
+          finish();
+          return;
         }
 
         // Buscar perfil vinculado a esta cuenta Google
