@@ -30,7 +30,7 @@ const RIDEON = new Uint8Array([0x52, 0x69, 0x64, 0x65, 0x4f, 0x6e]); // "RideOn"
 // de ~60s del Click v2 izquierdo cuando no se desbloquea via Zwift/Rouvy.
 // BikeControl usa la misma estrategia ("restart every minute").
 const RESET_CMD = new Uint8Array([0x18]);
-const KEEP_ALIVE_RESET_MS = 45000; // antes del bloqueo de ~60s
+const KEEP_ALIVE_RESET_MS = 50000; // antes del bloqueo de ~60s (ventana segura 45-55s)
 const RECONNECT_DELAY_MS = 1500;
 const MAX_AUTO_RECONNECTS = 8;
 
@@ -383,16 +383,12 @@ function scheduleKeepAliveReset(side) {
       return;
     }
 
-    // Si ya hemos recibido pulsaciones, el mando esta desbloqueado/funcionando.
-    // No lo reiniciamos para no introducir cortes de 1-2s innecesarios.
-    // (El bloqueo del Click v2 izquierdo se manifiesta como "conectado pero sin
-    // pulsaciones" tras ~60s; si hay pulsaciones, no hay bloqueo.)
-    if ((conn.buttonPressCount || 0) > 0) {
-      debugLog(`[ZwiftClick] ${side} keep-alive: hay pulsaciones, no se resetea`);
-      return;
-    }
-
-    const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+    // Modo "sin Zwift" (como BikeControl "both with left restarts"):
+    // el puck izquierdo se bloquea ~60s tras conectar si no se desbloquea via
+    // Zwift/Rouvy. El reset preventivo renueva la ventana antes del corte.
+    // Se hace de forma periodica (no solo cuando no hay pulsaciones) porque
+    // el mando puede emitir alguna pulsacion al inicio y aun asi bloquearse.
+    // Coste: micro-corte de ~1-2s por ciclo.
     debugLog(`[ZwiftClick] ${side} keep-alive reset preventivo (anti-bloqueo ~60s)`);
     conn.isResetting = true;
     try {
@@ -419,10 +415,8 @@ function scheduleKeepAliveReset(side) {
         c.isResetting = false;
         c.autoReconnectAttempts = 0;
         debugLog(`[ZwiftClick] ${side} re-handshake tras RESET OK`);
-        // Reprogramar: si siguen sin llegar pulsaciones, volver a resetear.
-        if ((c.buttonPressCount || 0) === 0) {
-          scheduleKeepAliveReset(side);
-        }
+        // Reprogramar siguiente ciclo preventivo.
+        scheduleKeepAliveReset(side);
       } catch (error) {
         console.warn(`[ZwiftClick] ${side} re-handshake tras RESET fallo:`, error);
         c.isResetting = false;
