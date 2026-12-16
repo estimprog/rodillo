@@ -357,7 +357,7 @@ function scheduleUnlockHint(side) {
     conn.unlockHintShown = true;
     const sideName = side === "LEFT" ? "izquierdo" : "derecho";
     showToast(
-      `Click ${sideName}: conectado pero sin pulsaciones. Se intentara un reinicio automatico para evitar el bloqueo del Click v2. Si sigue sin responder, abre Zwift/Rouvy una vez para desbloquearlo 24 h.`,
+      `Click ${sideName}: conectado pero sin pulsaciones. Si los botones no responden, abre Zwift/Rouvy una vez para desbloquearlo (ventana ~24 h).`,
       "warning",
       12000,
     );
@@ -843,13 +843,12 @@ async function connect(side, knownDevice = null, opts = {}) {
     const onDisconnected = () => {
       clearUnlockHintTimer(side);
       clearKeepAliveResetTimer(side);
+      clearAutoReconnectTimer(side);
       if (conn.heartbeatTimer) {
         clearInterval(conn.heartbeatTimer);
         conn.heartbeatTimer = null;
       }
       stopAllHolds();
-      const wasResetting = conn.isResetting;
-      const shouldAutoReconnect = !conn.userDisconnected && !!conn.device && conn.autoReconnectAttempts < MAX_AUTO_RECONNECTS;
       conn.status = "DESCONECTADO";
       conn.server = null;
       conn.asyncChar = null;
@@ -861,41 +860,10 @@ async function connect(side, knownDevice = null, opts = {}) {
       updateBattery(side, null);
       window.syncZwiftClickHudStatus?.();
 
-      if (shouldAutoReconnect) {
-        conn.autoReconnectAttempts = (conn.autoReconnectAttempts || 0) + 1;
-        const sideName = side === "LEFT" ? "izquierdo" : "derecho";
-        const delay = wasResetting ? RECONNECT_DELAY_MS : 2500;
-        debugLog(`[ZwiftClick] ${side} desconectado (reset=${wasResetting}), reintento ${conn.autoReconnectAttempts}/${MAX_AUTO_RECONNECTS} en ${delay}ms`);
-        updateStatus(side, "RECONECTANDO...");
-        window.syncZwiftClickHudStatus?.();
-        clearAutoReconnectTimer(side);
-        conn.autoReconnectTimer = setTimeout(async () => {
-          conn.autoReconnectTimer = null;
-          if (conn.userDisconnected || !conn.device) return;
-          try {
-            const ok = await connect(side, conn.device, { silent: wasResetting, isAutoReconnect: true });
-            if (!ok && !conn.userDisconnected && conn.autoReconnectAttempts < MAX_AUTO_RECONNECTS) {
-              // Reintentar una vez mas con backoff simple.
-              clearAutoReconnectTimer(side);
-              conn.autoReconnectTimer = setTimeout(() => {
-                conn.autoReconnectTimer = null;
-                if (!conn.userDisconnected && conn.device) {
-                  connect(side, conn.device, { silent: true, isAutoReconnect: true }).catch(() => {});
-                }
-              }, 3000);
-            }
-          } catch (e) {
-            console.warn(`[ZwiftClick] ${side} auto-reconexion fallo:`, e);
-          }
-        }, delay);
-      } else {
-        const sideName = side === "LEFT" ? "izquierdo" : "derecho";
-        showToast(`Zwift Click ${sideName} desconectado.`, "warning");
-        // Si el usuario no lo desconecto manualmente, dejamos el device para
-        // permitir reconexion manual rapida, pero limpiamos estado.
-        if (conn.userDisconnected) {
-          conn.device = null;
-        }
+      const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+      showToast(`Zwift Click ${sideName} desconectado.`, "warning");
+      if (conn.userDisconnected) {
+        conn.device = null;
       }
     };
     conn._onDisconnected = onDisconnected;
@@ -1105,11 +1073,6 @@ async function connect(side, knownDevice = null, opts = {}) {
 
     updateStatus(side, "CONECTADO");
     scheduleUnlockHint(side);
-    // Solo el puck izquierdo sufre el bloqueo de ~60s sin desbloqueo Zwift.
-    // El derecho no se bloquea, asi que no lo reiniciamos para evitar cortes.
-    if (side === "LEFT") {
-      scheduleKeepAliveReset(side);
-    }
     conn.autoReconnectAttempts = 0;
     const sideName = side === "LEFT" ? "izquierdo" : "derecho";
     if (!silent) {
