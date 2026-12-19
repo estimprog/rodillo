@@ -1354,6 +1354,11 @@ h4 {
     width: 100%;
 }
 
+/* AdSense: no reservar espacio cuando no hay anuncio servido. */
+ins.adsbygoogle[data-ad-status="unfilled"] {
+    display: none !important;
+}
+
 /* Bottom Controls */
 .workout-controls {
     display: flex;
