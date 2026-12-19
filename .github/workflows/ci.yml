@@ -16,6 +16,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Unit tests
+        shell: bash
+        run: |
+          npm test > test-output.txt 2>&1 && status=0 || status=$?
+          cat test-output.txt
+          if [ "$status" -ne 0 ]; then
+            node scripts/ci-annotate-tests.mjs test-output.txt
+            exit "$status"
+          fi
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
