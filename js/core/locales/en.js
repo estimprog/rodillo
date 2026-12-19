@@ -125,7 +125,7 @@ const en = {
   infoBtn: "ℹ️ Info",
   startInfoLine: "Simulate real routes, train by power and save your progress. Create a profile to get started.",
   visitCounterVisits: "visits",
-  trainingHeading: "Workouts",
+  trainingHeading: "What are we training today?",
   modeRouteDesc: "Route simulator training. Load a GPX/TCX file and the roller will change resistance automatically.",
   modeManualDesc: "Control your smart roller resistance manually using slope buttons.",
   modeErgDesc: "Structured workouts by target power (% FTP / W). Load .zwo, .erg or .mrc files and the roller will adjust resistance automatically.",

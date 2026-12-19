@@ -125,7 +125,7 @@ const fr = {
   infoBtn: "ℹ️ Info",
   startInfoLine: "Simulez des parcours réels, entraînez-vous à la puissance et enregistrez vos progrès. Créez un profil pour commencer.",
   visitCounterVisits: "visites",
-  trainingHeading: "Entraînements",
+  trainingHeading: "Qu'est-ce qu'on entraîne aujourd'hui ?",
   modeRouteDesc: "Entraînement avec simulateur de parcours. Chargez un fichier GPX/TCX et le rouleau modifiera la résistance automatiquement.",
   modeManualDesc: "Contrôlez la résistance de votre rouleau intelligent manuellement avec les boutons de pente.",
   modeErgDesc: "Entraînements structurés par puissance cible (% FTP / W). Chargez des fichiers .zwo, .erg ou .mrc et le rouleau ajustera la résistance automatiquement.",

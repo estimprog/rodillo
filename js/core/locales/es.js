@@ -125,7 +125,7 @@ const es = {
   infoBtn: "ℹ️ Información",
   startInfoLine: "Simula rutas reales, entrena por potencia y guarda tu progreso. Crea un perfil para empezar.",
   visitCounterVisits: "visitas",
-  trainingHeading: "Entrenamientos",
+  trainingHeading: "¿Qué entrenamos hoy?",
   modeRouteDesc: "Entrenamiento con simulador de ruta. Carga un archivo GPX/TCX y el rodillo cambiará la resistencia automáticamente.",
   modeManualDesc: "Controla la resistencia de tu rodillo inteligente de manera manual usando botones de pendiente.",
   modeErgDesc: "Entrenamientos estructurados por potencia objetivo (% FTP / W). Carga archivos .zwo, .erg o .mrc y el rodillo ajustará la resistencia automáticamente.",

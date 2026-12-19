@@ -124,7 +124,7 @@ const pt = {
   infoBtn: "ℹ️ Informação",
   startInfoLine: "Simule rotas reais, treine por potência e guarde o seu progresso. Crie um perfil para começar.",
   visitCounterVisits: "visitas",
-  trainingHeading: "Treinos",
+  trainingHeading: "O que treinamos hoje?",
   modeRouteDesc: "Treino com simulador de rota. Carregue um arquivo GPX/TCX e o rolo mudará a resistência automaticamente.",
   modeManualDesc: "Controle a resistência do seu rolo inteligente manualmente usando botões de inclinação.",
   modeErgDesc: "Treinos estruturados por potência alvo (% FTP / W). Carregue arquivos .zwo, .erg ou .mrc e o rolo ajustará a resistência automaticamente.",
