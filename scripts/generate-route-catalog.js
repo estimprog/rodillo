@@ -1,7 +1,7 @@
-const { readdirSync, writeFileSync } = require("node:fs");
-const { basename, dirname, extname, join } = require("node:path");
+import { readdirSync, writeFileSync } from "node:fs";
+import { basename, extname, join } from "node:path";
 
-const routesDirectory = join(dirname(__filename), "..", "public", "rutas");
+const routesDirectory = join(import.meta.dirname, "..", "public", "rutas");
 const catalogPath = join(routesDirectory, "catalog.json");
 const routes = readdirSync(routesDirectory, { withFileTypes: true })
   .filter((entry) => entry.isFile() && [".gpx", ".tcx"].includes(extname(entry.name).toLowerCase()))

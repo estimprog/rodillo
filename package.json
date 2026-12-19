@@ -3,6 +3,7 @@
   "version": "1.6.0",
   "description": "Rodillo Interactivo Training Lab para Navegador Web",
   "main": "index.html",
+  "type": "module",
   "scripts": {
     "predev": "node scripts/generate-route-catalog.js",
     "dev": "vite",

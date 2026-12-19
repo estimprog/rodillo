@@ -1,7 +1,7 @@
-const { defineConfig, loadEnv } = require('vite');
-const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
-const { networkInterfaces } = require('node:os');
-const Ably = require('ably');
+import { defineConfig, loadEnv } from 'vite';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { networkInterfaces } from 'node:os';
+import Ably from 'ably';
 
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 const TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -175,7 +175,7 @@ function localAblyAuthPlugin(apiKey) {
   };
 }
 
-module.exports = defineConfig(({ mode, command }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const publicEnv = {
     VITE_ABLY_AUTH_URL: command === 'serve'
