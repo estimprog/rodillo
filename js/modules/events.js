@@ -24,6 +24,7 @@ import { DEFAULT_VIRTUAL_GEAR, clampVirtualGear } from "./virtualGears.js";
 import { isEncryptedBackup, decryptBackupJson, TRANSPARENT_BACKUP_KEY } from "../utils/backupCrypto.js";
 import { showToast } from "./toast.js";
 import { t } from "../core/i18n.js";
+import { normalizeHrZoneBoundaries } from "../core/hrZones.js";
 
 function formatBackupStatus(status) {
   const container = document.getElementById("backup-last-status");
@@ -240,6 +241,8 @@ export function bindEvents(handlers) {
           document.getElementById("edit-user-ftp").value = u.ftp || "";
           document.getElementById("edit-user-maxhr").value =
             u.maxHeartRate || "";
+          document.getElementById("edit-user-restinghr").value =
+            u.restingHeartRate || "";
           document.getElementById("edit-user-age").value = u.age || "";
           document.getElementById("edit-user-height").value = u.height || "";
         }
@@ -279,6 +282,7 @@ export function bindEvents(handlers) {
           realismSlider.oninput = (e) => realismDisplay.textContent = e.target.value;
 
           document.getElementById("setting-power-zones").value = state.powerZones ? state.powerZones.join(',') : "55,75,88,95,106";
+          document.getElementById("setting-hr-zones").value = (state.hrZones || [60, 70, 80, 90]).join(',');
           document.getElementById("setting-countdown-duration").value = state.countdownDuration || 3;
           document.getElementById("setting-start-on-movement").checked = state.startOnMovement || false;
           document.getElementById("setting-session-safety-notice").checked =
@@ -343,6 +347,9 @@ export function bindEvents(handlers) {
         state.fontScale = parseFloat(document.getElementById("setting-font-scale").value);
         state.realismFactor = parseInt(document.getElementById("setting-realism").value) / 100;
         state.powerZones = document.getElementById("setting-power-zones").value.split(',').map(Number);
+        state.hrZones = normalizeHrZoneBoundaries(
+          document.getElementById("setting-hr-zones").value.split(',').map(Number),
+        );
         
         state.countdownDuration = parseInt(document.getElementById("setting-countdown-duration").value) || 3;
         state.startOnMovement = document.getElementById("setting-start-on-movement").checked;

@@ -131,7 +131,10 @@ function onHeartRateReceived(hr) {
   setElText("metrics-hr", hr);
 
   const maxHr = state.currentUser ? state.currentUser.maxHeartRate : 190;
-  const zoneIndex = getHeartRateZoneIndex(hr, maxHr);
+  const zoneIndex = getHeartRateZoneIndex(hr, maxHr, {
+    boundaries: state.hrZones,
+    restingHeartRate: state.currentUser?.restingHeartRate,
+  });
   const zoneColor = zoneIndex >= 0 ? HR_ZONE_COLORS[zoneIndex] : "#6b7280";
 
   const hrEl = document.getElementById("metrics-hr");

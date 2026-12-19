@@ -107,6 +107,8 @@ export function translateDashboardUi({ t, updateFullscreenButton }) {
       "edit-user-ftp": t("fieldFtp"),
       "new-user-maxhr": t("fieldMaxHr"),
       "edit-user-maxhr": t("fieldMaxHr"),
+      "new-user-restinghr": t("fieldRestingHr"),
+      "edit-user-restinghr": t("fieldRestingHr"),
       "new-user-age": t("fieldAge"),
       "edit-user-age": t("fieldAge"),
       "new-user-height": t("fieldHeight"),
@@ -444,6 +446,7 @@ export function translateDashboardUi({ t, updateFullscreenButton }) {
     setPrevLabel("setting-font-scale", t("hudFontLabel"));
     setPrevLabel("btn-group-smoothing", t("smoothingLabel"));
     setPrevLabel("setting-power-zones", t("zonesLabel"));
+    setPrevLabel("setting-hr-zones", t("hrZonesLabel"));
     setPrevLabel("setting-countdown-duration", t("countdownLabel"));
     // Label del factor de realismo (contiene el valor en un span)
     const realismLabelEl = document.getElementById("setting-realism")?.previousElementSibling;

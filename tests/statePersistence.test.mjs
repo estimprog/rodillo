@@ -47,3 +47,18 @@ test("un currentUser antiguo guardado en rodilloint_state se ignora al cargar", 
   assert.equal(state.currentUser, null);
   assert.equal(state.fontScale, 1.2);
 });
+
+test("los cortes de zonas de pulso se guardan y se validan al cargar", () => {
+  state.hrZones = [50, 60, 70, 80];
+  saveStateToLocalStorage();
+  const saved = JSON.parse(store.get("rodilloint_state"));
+  assert.deepEqual(saved.hrZones, [50, 60, 70, 80]);
+
+  store.set("rodilloint_state", JSON.stringify({ hrZones: [90, 80, 70, 60] }));
+  loadStateFromLocalStorage();
+  assert.deepEqual(state.hrZones, [60, 70, 80, 90]);
+
+  store.set("rodilloint_state", JSON.stringify({ hrZones: [50, 60, 70, 80] }));
+  loadStateFromLocalStorage();
+  assert.deepEqual(state.hrZones, [50, 60, 70, 80]);
+});

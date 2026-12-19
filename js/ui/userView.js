@@ -303,6 +303,7 @@ export async function handleAddUserSubmit(e) {
   const weightInput = document.getElementById("new-user-weight");
   const ftpInput = document.getElementById("new-user-ftp");
   const maxhrInput = document.getElementById("new-user-maxhr");
+  const restinghrInput = document.getElementById("new-user-restinghr");
   const ageInput = document.getElementById("new-user-age");
   const heightInput = document.getElementById("new-user-height");
 
@@ -310,6 +311,7 @@ export async function handleAddUserSubmit(e) {
   const weight = parseFloat(weightInput?.value) || 70;
   const ftp = parseInt(ftpInput?.value, 10) || 200;
   const maxHeartRate = parseInt(maxhrInput?.value, 10) || 190;
+  const restingHeartRate = parseInt(restinghrInput?.value, 10) || 0;
   const age = parseInt(ageInput?.value, 10) || 30;
   const height = parseInt(heightInput?.value, 10) || 175;
 
@@ -320,6 +322,7 @@ export async function handleAddUserSubmit(e) {
         weight,
         ftp,
         maxHeartRate,
+        restingHeartRate,
         age,
         height,
         avatarUrl: newAvatarDataUrl,
@@ -350,6 +353,7 @@ export async function handleEditUserSubmit(e) {
   const weight = parseFloat(document.getElementById("edit-user-weight")?.value) || state.currentUser.weight;
   const ftp = parseInt(document.getElementById("edit-user-ftp")?.value, 10) || state.currentUser.ftp;
   const maxHeartRate = parseInt(document.getElementById("edit-user-maxhr")?.value, 10) || state.currentUser.maxHeartRate;
+  const restingHeartRate = parseInt(document.getElementById("edit-user-restinghr")?.value, 10) || 0;
   const age = parseInt(document.getElementById("edit-user-age")?.value, 10) || state.currentUser.age;
   const height = parseInt(document.getElementById("edit-user-height")?.value, 10) || state.currentUser.height;
 
@@ -359,6 +363,7 @@ export async function handleEditUserSubmit(e) {
     weight,
     ftp,
     maxHeartRate,
+    restingHeartRate,
     age,
     height,
     avatarUrl: editAvatarDataUrl,
@@ -399,6 +404,7 @@ export async function handleImportUserSubmit() {
       weight: profile.weight || 75.0,
       ftp: profile.ftp || 200,
       maxHeartRate: profile.maxHeartRate || 190,
+      restingHeartRate: profile.restingHeartRate || 0,
       age: profile.age || 30,
       height: profile.height || 175,
       avatarUrl: profile.avatarUrl || profile.imageUri || null,

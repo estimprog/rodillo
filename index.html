@@ -3228,6 +3228,19 @@
                         />
                     </div>
                     <div class="input-group">
+                        <label for="new-user-restinghr"
+                            >Frecuencia Cardíaca en Reposo (BPM)</label
+                        >
+                        <input
+                            type="number"
+                            class="input-field"
+                            id="new-user-restinghr"
+                            min="30"
+                            max="120"
+                            placeholder="Opcional"
+                        />
+                    </div>
+                    <div class="input-group">
                         <label for="new-user-age">Edad</label>
                         <input
                             type="number"
@@ -3371,6 +3384,19 @@
                             class="input-field"
                             id="edit-user-maxhr"
                             required
+                        />
+                    </div>
+                    <div class="input-group">
+                        <label for="edit-user-restinghr"
+                            >Frecuencia Cardíaca en Reposo (BPM)</label
+                        >
+                        <input
+                            type="number"
+                            class="input-field"
+                            id="edit-user-restinghr"
+                            min="30"
+                            max="120"
+                            placeholder="Opcional"
                         />
                     </div>
                     <div class="input-group">
@@ -3554,6 +3580,10 @@
             <div style="display: flex; flex-direction: column; gap: 8px;">
               <label style="font-size: 0.9rem; opacity: 0.8;">FTP (%) para Zonas:</label>
               <input type="text" id="setting-power-zones" placeholder="55,75,88,95,106" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white;">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <label style="font-size: 0.9rem; opacity: 0.8;">FC máx. (%) para Zonas de Pulso:</label>
+              <input type="text" id="setting-hr-zones" placeholder="60,70,80,90" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white;">
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
               <label style="font-size: 0.9rem; opacity: 0.8;">Segundos de cuenta atrás:</label>

@@ -4,6 +4,7 @@ import {
   DEFAULT_VIRTUAL_GEAR,
   clampVirtualGear,
 } from "./virtualGears.js";
+import { normalizeHrZoneBoundaries } from "../core/hrZones.js";
 
 export const state = {
   currentUser: null,
@@ -90,6 +91,7 @@ export const state = {
   fontScale: 1.0,
   sensorSmoothing: 3000,
   powerZones: [55, 75, 88, 95, 106],
+  hrZones: [60, 70, 80, 90],
   countdownDuration: 3,
   startOnMovement: false,
   sessionSafetyNoticeEnabled: true,
@@ -144,6 +146,7 @@ export function saveStateToLocalStorage() {
     fontScale: state.fontScale,
     sensorSmoothing: state.sensorSmoothing,
     powerZones: state.powerZones,
+    hrZones: state.hrZones,
     countdownDuration: state.countdownDuration,
     startOnMovement: state.startOnMovement,
     sessionSafetyNoticeEnabled: state.sessionSafetyNoticeEnabled,
@@ -242,6 +245,7 @@ export function loadStateFromLocalStorage() {
       parsed.powerZones.every((value) => Number.isFinite(Number(value)))
       ? parsed.powerZones.map(Number)
       : defaultPowerZones;
+    state.hrZones = normalizeHrZoneBoundaries(parsed.hrZones);
     state.countdownDuration = parsed.countdownDuration || 3;
     state.startOnMovement = parsed.startOnMovement !== undefined ? parsed.startOnMovement : false;
     state.sessionSafetyNoticeEnabled = parsed.sessionSafetyNoticeEnabled !== false;

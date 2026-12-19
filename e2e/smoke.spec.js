@@ -54,3 +54,30 @@ test("los anuncios solo se empujan cuando su pantalla está visible", async ({ p
   await expect.poll(() => pushed("ad-dashboard-banner")).toBe("true");
   expect(await pushed("ad-history-banner")).toBe("true");
 });
+
+test("los ajustes de zonas de pulso se cargan y se guardan", async ({ page }) => {
+  await page.goto("/rodillo/");
+  const privacyAccept = page.locator("#modal-privacy.active #btn-privacy-accept");
+  if (await privacyAccept.count()) await privacyAccept.click();
+  await page.evaluate(() => window._navigateTo?.("dashboard"));
+  await page.locator("#btn-dashboard-settings").click();
+
+  const input = page.locator("#setting-hr-zones");
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue("60,70,80,90");
+
+  await input.fill("50,60,70,80");
+  // El widget de audio flota sobre el botón de guardar en el viewport de test.
+  await page.evaluate(() => {
+    const widget = document.getElementById("audio-player-widget");
+    if (widget) widget.style.display = "none";
+  });
+  await page.locator("#btn-save-settings").click();
+
+  const saved = () =>
+    page.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem("rodilloint_state") || "{}");
+      return raw.hrZones;
+    });
+  await expect.poll(saved).toEqual([50, 60, 70, 80]);
+});

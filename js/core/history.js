@@ -490,7 +490,10 @@ export async function openHistoricalSessionSummary(id, returnScreen = 'history')
     const maxHrForZones = Number(state.currentUser?.maxHeartRate) || 190;
     const timeInHrZones = createHeartRateZoneBuckets();
     telemetry.forEach((point) => {
-      const zone = getHeartRateZoneIndex(point.heartRate, maxHrForZones);
+      const zone = getHeartRateZoneIndex(point.heartRate, maxHrForZones, {
+        boundaries: state.hrZones,
+        restingHeartRate: state.currentUser?.restingHeartRate,
+      });
       if (zone >= 0) timeInHrZones[zone]++;
     });
 

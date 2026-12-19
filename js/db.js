@@ -125,6 +125,7 @@ async function insertUser(user) {
       weight: Number(user.weight) || 75.0,
       ftp: Number(user.ftp) || 200,
       maxHeartRate: Number(user.maxHeartRate) || 190,
+      restingHeartRate: Number(user.restingHeartRate) || 0,
       age: Number(user.age) || 30,
       height: Number(user.height) || 175,
       imageUri: null,
