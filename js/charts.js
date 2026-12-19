@@ -1,6 +1,7 @@
 /* charts.js - ApexCharts Configuration and Realtime Updates for RodilloInt */
 
 import { t } from "./core/i18n.js";
+import { POWER_ZONES } from "./core/powerZones.js";
 
 let _apexCharts = null;
 
@@ -471,12 +472,12 @@ export function setElevationCursor(distanceKm, totalDistanceKm) {
 }
 
 const POWER_ZONE_META = [
-  { labelKey: "zonePower1", color: "#6b7280" },
-  { labelKey: "zonePower2", color: "#3b82f6" },
-  { labelKey: "zonePower3", color: "#10b981" },
-  { labelKey: "zonePower4", color: "#f59e0b" },
-  { labelKey: "zonePower5", color: "#f97316" },
-  { labelKey: "zonePower6", color: "#ef4444" },
+  ...POWER_ZONES.slice(0, 5).map((zone) => ({
+    labelKey: zone.labelKey,
+    color: zone.color,
+  })),
+  // La gráfica agrupa Z6 y Z7 en un solo bloque.
+  { labelKey: "zonePower6Plus", color: POWER_ZONES[5].color },
 ];
 
 const HR_ZONE_META = [

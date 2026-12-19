@@ -3,7 +3,7 @@
  * Módulo puro: funciones matemáticas deterministas sin dependencias directas del DOM.
  */
 
-import { t } from "./i18n.js";
+import { getPowerZoneMeta } from "./powerZones.js";
 
 /**
  * Calcula la potencia normalizada (NP) según el algoritmo estándar de Coggan:
@@ -318,12 +318,6 @@ export function calculatePhysicsSpeedKph({
 export function getPowerZone(watts, ftp) {
   const safeFtp = Number(ftp) || 200;
   const pct = (Number(watts) || 0) / safeFtp;
-
-  if (pct < 0.55) return { zone: 1, name: t("zonePower1"), color: "#9ca3af" };
-  if (pct < 0.76) return { zone: 2, name: t("zonePower2"), color: "#3b82f6" };
-  if (pct < 0.91) return { zone: 3, name: t("zonePower3"), color: "#10b981" };
-  if (pct < 1.06) return { zone: 4, name: t("zonePower4"), color: "#f59e0b" };
-  if (pct < 1.21) return { zone: 5, name: t("zonePower5"), color: "#f97316" };
-  if (pct < 1.51) return { zone: 6, name: t("zonePower6"), color: "#ef4444" };
-  return { zone: 7, name: t("zonePower7"), color: "#a855f7" };
+  const zone = getPowerZoneMeta(pct);
+  return { zone: zone.zone, name: zone.name, color: zone.color };
 }

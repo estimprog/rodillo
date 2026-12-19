@@ -2,7 +2,7 @@ import { state, saveStateToLocalStorage, loadStateFromLocalStorage } from "./sta
 import { showToast, showConfirm } from "./toast.js";
 import { DbManager } from "../db.js";
 import { encryptBackupJson, decryptBackupJson, isEncryptedBackup, TRANSPARENT_BACKUP_KEY } from "../utils/backupCrypto.js";
-import { t } from "../core/i18n.js";
+import { t, getLanguage } from "../core/i18n.js";
 import { loadProfilesGrid, selectUser } from "../ui/userView.js";
 
 // Client ID por defecto (público, restringido por origen en Google Cloud Console).
@@ -81,7 +81,7 @@ function waitForGoogle(timeoutMs = 8000) {
         return;
       }
       if (Date.now() - start > timeoutMs) {
-        reject(new Error("Google Identity Services no se cargó."));
+        reject(new Error(t("googleGisNotLoaded")));
         return;
       }
       setTimeout(check, 100);
@@ -117,7 +117,7 @@ function initTokenClient(force = false) {
 function requestAccessToken(scopes, prompt = "") {
   return new Promise((resolve, reject) => {
     if (!isGoogleConfigured()) {
-      reject(new Error("Falta VITE_GOOGLE_CLIENT_ID."));
+      reject(new Error(t("googleMissingClientId")));
       return;
     }
     initTokenClient();
@@ -218,7 +218,7 @@ export async function requestDriveAccess() {
     }
     if (hasDriveScope() === false) {
       showToast(
-        "No se concedió acceso a Google Drive. Vuelve a intentarlo y marca la casilla de Google Drive en la pantalla de permisos.",
+        t("googleDriveAccessDenied"),
         "warning"
       );
       return false;
@@ -228,7 +228,7 @@ export async function requestDriveAccess() {
     saveGoogleSession();
     updateStatusUI();
     showToast(
-    "Permisos de Google Drive concedidos. Los backups se guardarán en la carpeta appDataFolder de tu cuenta. La app no accede a otros archivos de tu Drive.",
+    t("googleDrivePermissionsGranted"),
     "success"
   );
     return true;
@@ -237,9 +237,9 @@ export async function requestDriveAccess() {
     if (error?.message === "DRIVE_PERMISSIONS_REQUIRED") {
       showToast(t("googleConnectedNoDrive"), "warning");
     } else if (error?.message === "popup_failed_to_open") {
-      showToast("El navegador bloqueó el popup de Google. Permite popups para este sitio e inténtalo de nuevo.", "warning");
+      showToast(t("googlePopupBlocked"), "warning");
     } else {
-      showToast(error?.message || "No se pudieron conceder permisos de Drive.", "error");
+      showToast(error?.message || t("googleGrantDrivePermissionsFailed"), "error");
     }
     return false;
   }
@@ -247,7 +247,7 @@ export async function requestDriveAccess() {
 
 async function driveFetch(url, options = {}) {
   if (!accessToken) {
-    throw new Error("Token de Google no disponible. Pulsa 'Conectar Google'.");
+    throw new Error(t("googleTokenUnavailable"));
   }
   let res = await fetch(url, {
     ...options,
@@ -260,7 +260,7 @@ async function driveFetch(url, options = {}) {
     accessToken = null;
     clearGoogleSession();
     updateStatusUI();
-    throw new Error("Sesión de Google expirada. Pulsa 'Conectar Google' de nuevo.");
+    throw new Error(t("googleSessionExpired"));
   }
   if (res.status === 403) {
     const text = await res.text();
@@ -341,7 +341,7 @@ export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_S
         tokenClient = initTokenClient(true);
         console.log("[GoogleSync] tokenClient creado en connectGoogle (forzado)");
       } else {
-        throw new Error("Google Identity Services no cargó. Recarga la página.");
+        throw new Error(t("googleGisNotLoadedReload"));
       }
     }
     // Los scopes se deciden en cada flujo: básicos para solo identificar la
@@ -365,7 +365,7 @@ export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_S
       drivePermissionsGranted = hasDriveScope() === true;
       saveGoogleSession();
       updateStatusUI();
-      showToast(`Conectado a Google: ${accountEmail}`, "success");
+      showToast(t("toast.googleConnected", { email: accountEmail }), "success");
       // Resetear contador de reintentos tras éxito
       googleLoginRetryCount = 0;
       return;
@@ -373,7 +373,7 @@ export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_S
 
     // Si salimos del bucle, todos los reintentos fallaron
     showToast(
-      `No se pudo conectar con Google después de ${MAX_GOOGLE_LOGIN_RETRIES} intentos. Por favor, permite popups para localhost:5173 y selecciona la cuenta.`,
+      t("googleConnectRetriesExhausted", { count: MAX_GOOGLE_LOGIN_RETRIES, host: location.host }),
       "error"
     );
     isConnecting = false;
@@ -390,11 +390,11 @@ export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_S
       // El contador ya se incrementa en el bucle antes de cada intento
       let retryMsg;
       if (googleLoginRetryCount === 1) {
-        retryMsg = "El navegador bloqueó el popup de Google. Si ves un icono 🔒 en la barra de direcciones, haz clic y selecciona 'Permitir popups'.";
+        retryMsg = t("googlePopupRetry1");
       } else if (googleLoginRetryCount === 2) {
-        retryMsg = "Segundo intento fallido. Habilita popups para este sitio en la configuración de tu navegador.";
+        retryMsg = t("googlePopupRetry2");
       } else {
-        retryMsg = "Se agotaron los intentos. Habilita popups en la configuración del navegador e inténtalo de nuevo.";
+        retryMsg = t("googlePopupRetry3");
       }
       showToast(retryMsg, "warning");
       // No recursión: el usuario debe pulsar de nuevo el botón
@@ -406,9 +406,9 @@ export async function connectGoogle(forceSelectAccount = true, scopes = GOOGLE_S
       return "cancelled";
     } else if (error.message === "popup_failed_to_open") {
       googleLoginRetryCount = 0;
-      showToast("El navegador bloqueó el popup de Google. Permite popups para este sitio e inténtalo de nuevo.", "warning");
+      showToast(t("googlePopupBlocked"), "warning");
     } else {
-      showToast(error?.message || "No se pudo conectar con Google.", "error");
+      showToast(error?.message || t("toast.googleConnectFailed"), "error");
     }
   } finally {
     // CRUCIAL: Siempre resetear isConnecting y habilitar botones,
@@ -491,9 +491,9 @@ export async function pushToDrive({ silent = false } = {}) {
   googleLoginRetryCount = 0; // Resetear contador antes de intentar conexión
   const statusEl = document.getElementById("google-drive-status");
   const indicator = document.getElementById("google-sync-indicator");
-  if (statusEl && !silent) statusEl.textContent = "Sincronizando...";
+  if (statusEl && !silent) statusEl.textContent = t("googleSyncingShort");
   if (indicator && !silent) indicator.textContent = "🔄";
-  if (!silent) showGoogleLoading("Subiendo backup a Google Drive…");
+  if (!silent) showGoogleLoading(t("googleUploadingBackup"));
   try {
     // No abrir popup automáticamente en pushes silenciosos (timers/visibilitychange)
     if (!accessToken) {
@@ -530,14 +530,17 @@ export async function pushToDrive({ silent = false } = {}) {
     let backupDescription = "";
     if (!state.currentUser) {
       if (!silent) showToast(t("toast.googleSelectProfileFirst"), "warning");
-      if (statusEl) statusEl.textContent = "Sin perfil seleccionado";
+      if (statusEl) statusEl.textContent = t("googleNoProfileSelected");
       if (indicator && !silent) indicator.textContent = "☁️";
       return;
     }
     json = await DbManager.exportBackupJsonForUser(state.currentUser.id);
-    backupDescription = `usuario "${state.currentUser.name}" (ID ${state.currentUser.id})`;
+    backupDescription = t("googleBackupProfileDescription", {
+      name: state.currentUser.name,
+      id: state.currentUser.id,
+    });
 
-    if (!silent) showToast(`Subiendo backup de ${backupDescription} a Google Drive...`, "info");
+    if (!silent) showToast(t("googleUploadingBackupOf", { profile: backupDescription }), "info");
 
     // Cifrado con la clave interna de la app: evita lectura casual del archivo,
     // pero no es un secreto (la protección real en Drive es la cuenta de Google).
@@ -589,7 +592,7 @@ export async function pushToDrive({ silent = false } = {}) {
   } catch (error) {
     console.error("Error subiendo backup a Google Drive:", error);
     updateStatusUI();
-    if (!silent) showToast(error?.message || "No se pudo subir el backup a Google Drive.", "error");
+    if (!silent) showToast(error?.message || t("googleUploadBackupFailed"), "error");
   } finally {
     if (!silent) hideGoogleLoading();
   }
@@ -599,9 +602,9 @@ export async function pullFromDrive({ silent = false } = {}) {
   googleLoginRetryCount = 0; // Resetear contador antes de intentar conexión
   const statusEl = document.getElementById("google-drive-status");
   const indicator = document.getElementById("google-sync-indicator");
-  if (statusEl) statusEl.textContent = "Sincronizando...";
+  if (statusEl) statusEl.textContent = t("googleSyncingShort");
   if (indicator) indicator.textContent = "🔄";
-  if (!silent) showGoogleLoading("Descargando backup de Google Drive…");
+  if (!silent) showGoogleLoading(t("toast.googleSyncing"));
   try {
     // Un solo popup: si falta sesión o permiso de Drive, se piden juntos.
     // Se hace antes de cualquier await para que el popup siga dentro del clic.
@@ -628,7 +631,7 @@ export async function pullFromDrive({ silent = false } = {}) {
     if (error?.message === "DRIVE_PERMISSIONS_REQUIRED") {
       if (!silent) showToast(t("googleConnectedNoDrive"), "warning");
     } else if (!silent) {
-      showToast(error?.message || "No se pudo descargar el backup de Google Drive.", "error");
+      showToast(error?.message || t("googleDownloadBackupFailed"), "error");
     }
   } finally {
     if (!silent) hideGoogleLoading();
@@ -642,7 +645,7 @@ export function updateGoogleLinkStatus() {
 
   if (!statusEl) return;
   if (!state.currentUser) {
-    statusEl.textContent = "No hay perfil seleccionado.";
+    statusEl.textContent = t("googleNoProfileSelectedLong");
     if (linkBtn) linkBtn.disabled = true;
     if (unlinkBtn) unlinkBtn.disabled = true;
     return;
@@ -656,16 +659,16 @@ export function updateGoogleLinkStatus() {
     linked.textContent = `🔗 ${state.currentUser.googleEmail}`;
     statusEl.replaceChildren(linked);
   } else {
-    statusEl.innerHTML = `<span style="color: var(--text-muted);">💾 Perfil local (sin vincular)</span>`;
+    statusEl.innerHTML = `<span style="color: var(--text-muted);">${t("googleLocalProfileUnlinked")}</span>`;
   }
 
-  if (linkBtn) linkBtn.textContent = isLinked ? "Cambiar cuenta Google" : "Vincular Google";
+  if (linkBtn) linkBtn.textContent = isLinked ? t("googleChangeAccountBtn") : t("googleLinkAccountBtn");
   if (unlinkBtn) unlinkBtn.style.display = isLinked ? "inline-flex" : "none";
 }
 
 export async function linkGoogleToProfile() {
   if (!state.currentUser) {
-    showToast("Selecciona un perfil primero.", "warning");
+    showToast(t("googleSelectProfileRequired"), "warning");
     return;
   }
   try {
@@ -686,7 +689,7 @@ export async function linkGoogleToProfile() {
         return;
       }
       // Si pertenece a otro usuario, bloquear el enlace definitivamente con explicacion clara
-      showToast(`Esta cuenta Google (${accountEmail}) ya está vinculada al perfil "${existing.name}". Para proteger los datos en Drive, cada perfil debe tener su propia cuenta Google o mantenerse en modo Local.`, "warning", 6000);
+      showToast(t("googleAccountAlreadyLinked", { email: accountEmail, name: existing.name }), "warning", 6000);
       return;
     }
 
@@ -704,21 +707,21 @@ export async function linkGoogleToProfile() {
     saveStateToLocalStorage();
     if (window._loadDashboardHeader) window._loadDashboardHeader(state);
     updateGoogleLinkStatus();
-    showToast("Perfil vinculado a Google correctamente.", "success");
+    showToast(t("toast.googleProfileLinked"), "success");
     scheduleAutoPush();
   } catch (error) {
     console.error("Error vinculando Google al perfil:", error);
-    showToast(error?.message || "No se pudo vincular la cuenta Google.", "error");
+    showToast(error?.message || t("googleLinkAccountFailed"), "error");
   }
 }
 
 export async function unlinkGoogleFromProfile() {
   if (!state.currentUser) {
-    showToast("Selecciona un perfil primero.", "warning");
+    showToast(t("googleSelectProfileRequired"), "warning");
     return;
   }
   if (!state.currentUser.googleEmail) {
-    showToast("Este perfil no tiene cuenta Google vinculada.", "info");
+    showToast(t("toast.googleProfileNoLinked"), "info");
     return;
   }
   const updated = { ...state.currentUser, googleEmail: null, updatedAt: Date.now() };
@@ -726,7 +729,7 @@ export async function unlinkGoogleFromProfile() {
   state.currentUser = updated;
   saveStateToLocalStorage();
   updateGoogleLinkStatus();
-  showToast("Perfil desvinculado de Google.", "info");
+  showToast(t("toast.googleProfileUnlinked"), "info");
 }
 
 export function updateStatusUI() {
@@ -734,33 +737,43 @@ export function updateStatusUI() {
   const indicator = document.getElementById("google-sync-indicator");
 
   if (!isGoogleConfigured()) {
-    if (statusEl) statusEl.textContent = "Google Drive no configurado: falta VITE_GOOGLE_CLIENT_ID en .env.";
-    if (indicator) { indicator.textContent = "☁️"; indicator.title = "Google Drive no configurado"; }
+    if (statusEl) statusEl.textContent = t("toast.googleDriveNotConfigured");
+    if (indicator) { indicator.textContent = "☁️"; indicator.title = t("googleNotConfiguredTitle"); }
     return;
   }
 
   const tokenExpired = tokenExpiresAt && Date.now() > tokenExpiresAt;
+  const lastSync = localStorage.getItem("rodilloint_last_google_sync");
+  const lastSyncLabel = lastSync
+    ? new Date(lastSync).toLocaleString(getLanguage())
+    : "";
 
   if (accountEmail) {
     if (tokenExpired) {
-      if (statusEl) statusEl.textContent = `Sesión expirada: ${accountEmail}`;
+      if (statusEl) statusEl.textContent = t("googleSessionExpiredStatus", { email: accountEmail });
       if (indicator) { indicator.textContent = "⚠️"; indicator.title = t("googleSessionExpired"); }
     } else if (!drivePermissionsGranted) {
-      if (statusEl) statusEl.textContent = `Conectado: ${accountEmail} (sin permisos de Drive)`;
-      if (indicator) { indicator.textContent = "⚠️"; indicator.title = "Conectado a Google, pero sin permisos de Drive. Los backups se guardarán en tu carpeta oculta de Google Drive. Pulsa 'Conceder permisos' para autorizar."; }
+      if (statusEl) statusEl.textContent = t("googleConnectedNoDriveStatus", { email: accountEmail });
+      if (indicator) { indicator.textContent = "⚠️"; indicator.title = t("googleNoDrivePermissionTitle"); }
     } else {
-      const last = localStorage.getItem("rodilloint_last_google_sync");
       if (hasPendingChanges) {
-        if (statusEl) statusEl.textContent = `Conectado: ${accountEmail} (cambios pendientes de subir)`;
-        if (indicator) { indicator.textContent = "⏳"; indicator.title = `Cambios pendientes de subir a Drive. Se sincronizarán en breve o pulsa para sincronizar.`; }
+        if (statusEl) statusEl.textContent = t("googleConnectedPendingStatus", { email: accountEmail });
+        if (indicator) { indicator.textContent = "⏳"; indicator.title = t("googlePendingUploadTitle"); }
       } else {
-        if (statusEl) statusEl.textContent = `Conectado: ${accountEmail}${last ? ` · Última sync: ${new Date(last).toLocaleString("es-ES")}` : ""}`;
-        if (indicator) { indicator.textContent = "✅"; indicator.title = `Conectado a Google Drive${last ? ` · Última sync: ${new Date(last).toLocaleString("es-ES")}` : ""}`; }
+        if (statusEl) statusEl.textContent = lastSync
+          ? t("googleConnectedLastSyncStatus", { email: accountEmail, date: lastSyncLabel })
+          : t("googleConnectedStatus", { email: accountEmail });
+        if (indicator) {
+          indicator.textContent = "✅";
+          indicator.title = lastSync
+            ? t("googleConnectedDriveTitle", { date: lastSyncLabel })
+            : t("googleConnectedDriveTitleNoSync");
+        }
       }
     }
   } else {
-    if (statusEl) statusEl.textContent = "No conectado a Google.";
-    if (indicator) { indicator.textContent = "☁️"; indicator.title = "No conectado a Google Drive"; }
+    if (statusEl) statusEl.textContent = t("googleNotConnectedStatus");
+    if (indicator) { indicator.textContent = "☁️"; indicator.title = t("googleNotConnectedTitle"); }
   }
 }
 
@@ -811,14 +824,14 @@ async function restoreDriveBackupForAccount({ notify = true } = {}) {
   try {
     parsed = JSON.parse(text);
   } catch (e) {
-    throw new Error("El backup de Google Drive no es JSON válido.");
+    throw new Error(t("googleBackupInvalidJson"));
   }
   if (isEncryptedBackup(parsed)) {
     const plain = await decryptBackupJson(parsed, TRANSPARENT_BACKUP_KEY);
     parsed = JSON.parse(plain);
   }
   if (!parsed || parsed.format !== "RodilloInt backup") {
-    throw new Error("El backup de Google Drive no tiene un formato válido de RodilloInt.");
+    throw new Error(t("googleBackupInvalidFormat"));
   }
 
   const backupUserId = Number(parsed.userId);
@@ -864,8 +877,12 @@ async function restoreDriveBackupForAccount({ notify = true } = {}) {
   } else if (mergedUser.googleEmail !== accountEmail) {
     // El backup trae otro email vinculado: no pisarlo sin permiso.
     const relink = await showConfirm(
-      `El backup restaurado pertenece al perfil "${mergedUser.name}", vinculado a ${mergedUser.googleEmail}.\n\n¿Quieres vincularlo también a la cuenta actual (${accountEmail})?`,
-      "Vincular a esta cuenta",
+      t("googleRelinkBackupMessage", {
+        name: mergedUser.name,
+        linkedEmail: mergedUser.googleEmail,
+        email: accountEmail,
+      }),
+      t("googleRelinkAccountBtn"),
       "primary"
     );
     if (relink) {
@@ -897,7 +914,7 @@ async function restoreDriveBackupForAccount({ notify = true } = {}) {
 
 export async function syncGoogleOnUserScreen(expectedEmail = null) {
   console.log("[GoogleSync] syncGoogleOnUserScreen llamado, expectedEmail:", expectedEmail);
-  showGoogleLoading("Conectando con Google…");
+  showGoogleLoading(t("toast.googleConnecting"));
   // Timeout de seguridad: si algo se queda colgado, forzar ocultado del loading tras 70s
   // (por encima del timeout de 60s del login, para no ocultarlo mientras sigue en curso)
   const safetyTimeout = setTimeout(() => {
@@ -921,7 +938,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
         if (!accessToken || !accountEmail) {
           // Si el usuario canceló el login, volver a la pantalla inicial sin mostrar error.
           if (connectResult !== "cancelled") {
-            showToast("No se pudo conectar con Google.", "error");
+            showToast(t("toast.googleConnectFailed"), "error");
           }
           finish();
           return;
@@ -930,7 +947,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
         // Si se esperaba un email específico (clic en perfil vinculado), verificar coincidencia
         if (expectedEmail && accountEmail && accountEmail !== expectedEmail) {
           showToast(
-            `La cuenta de Google (${accountEmail}) no coincide con el perfil seleccionado (${expectedEmail}).`,
+            t("googleAccountMismatch", { account: accountEmail, expected: expectedEmail }),
             "warning"
           );
           finish();
@@ -975,7 +992,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           user = await _askLinkOrCreate(users, accountEmail, accountName, accountPicture);
           if (!user) {
             // Usuario canceló
-            showToast("Acceso cancelado.", "info");
+            showToast(t("toast.googleAccessCancelled"), "info");
             finish();
             return;
           }
@@ -998,7 +1015,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
         }
 
         if (!user) {
-          throw new Error("No se pudo crear o seleccionar el perfil.");
+          throw new Error(t("googleProfileCreateFailed"));
         }
 
         selectUser(user);
@@ -1027,7 +1044,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           }
           showToast(t("googlePopupTimeout"), "warning");
         } else if (error.message && error.message.includes("blocked")) {
-          showToast("El popup de Google fue bloqueado. Permite popups para este sitio en la configuración de tu navegador e inténtalo de nuevo.", "warning");
+          showToast(t("googlePopupBlockedDetailed"), "warning");
         } else if (error.message === "DRIVE_PERMISSIONS_REQUIRED") {
           showToast(t("googleConnectedNoDrive"), "info");
         } else if (error.message && error.message.includes("invalid_client")) {
@@ -1041,8 +1058,8 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
             const targetUser = users.find((u) => u.googleEmail === expectedEmail);
             if (targetUser) {
               const enterOffline = await showConfirm(
-                `No se pudo conectar con Google (${error?.message || "sin conexión"}).\n\n¿Deseas acceder en Modo Offline con los datos locales guardados en este dispositivo?`,
-                "Entrar en Modo Offline",
+                t("googleOfflineConfirmMessage", { error: error?.message || t("googleNoConnectionFallback") }),
+                t("googleEnterOfflineBtn"),
                 "primary"
               );
               if (enterOffline) {
@@ -1064,7 +1081,7 @@ export async function syncGoogleOnUserScreen(expectedEmail = null) {
           }
           showToast(t("toast.googleSyncFailed"), "warning");
         } else {
-          showToast(error?.message || "No se pudo sincronizar con Google.", "error");
+          showToast(error?.message || t("googleSyncFailedFallback"), "error");
         }
         finish();
       }
@@ -1092,8 +1109,8 @@ async function _askLinkOrCreate(allUsers, email, name, picture) {
   if (linkableUsers.length === 0) {
     // No hay perfiles locales → crear directamente con confirmación
     const create = await showConfirm(
-      `La cuenta Google (${email}) no está vinculada a ningún perfil.\n¿Quieres crear un perfil nuevo con esta cuenta?`,
-      "Crear perfil", "primary"
+      t("googleCreateProfileConfirm", { email }),
+      t("googleCreateProfileBtn"), "primary"
     );
     if (!create) return null;
     return await _createGoogleUser(email, name, picture);
@@ -1101,8 +1118,8 @@ async function _askLinkOrCreate(allUsers, email, name, picture) {
 
   // Hay perfiles locales: preguntar si vincular o crear nuevo
   const wantsLink = await showConfirm(
-    `La cuenta Google (${email}) no está vinculada a ningún perfil.\n\n¿Quieres vincularla a uno de tus perfiles existentes?\n\n• "Vincular" → elige un perfil local para asociarlo a esta cuenta.\n• "Cancelar" → se creará un perfil nuevo automáticamente.`,
-    "Vincular a perfil existente", "primary"
+    t("googleLinkOrCreateMessage", { email }),
+    t("googleLinkToExistingBtn"), "primary"
   );
 
   if (!wantsLink) {
@@ -1144,13 +1161,13 @@ function _showProfileLinkPicker(users, email, name, picture) {
         <p class="toast-confirm-message" style="margin-bottom:16px;">
           ${avatarHtml}<strong>${escapeHtml(name || email)}</strong><br>
           <span style="font-size:0.85em;opacity:0.75;">${escapeHtml(email)}</span><br><br>
-          Elige el perfil al que quieres vincular esta cuenta Google:
+          ${t("googleChooseProfileToLink")}
         </p>
         <div style="max-height:280px;overflow-y:auto;margin-bottom:12px;">
           ${userButtons}
         </div>
         <div class="toast-confirm-actions">
-          <button class="toast-btn toast-btn-cancel">Cancelar (crear nuevo)</button>
+          <button class="toast-btn toast-btn-cancel">${t("googleCancelCreateNewBtn")}</button>
         </div>
       </div>`;
 
@@ -1181,7 +1198,7 @@ function _showProfileLinkPicker(users, email, name, picture) {
         updatedAt: Date.now(),
       };
       await DbManager.updateUser(updated);
-      showToast(`Perfil "${targetUser.name}" vinculado a ${email}.`, "success");
+      showToast(t("googleProfileLinkedToAccount", { name: targetUser.name, email }), "success");
       resolve(await DbManager.getUserById(targetUser.id));
     }
 
@@ -1211,7 +1228,7 @@ async function _createGoogleUser(email, name, picture) {
     avatarUrl: picture || null,
     imageUri: picture || null,
   });
-  showToast(`Perfil "${name || email.split("@")[0]}" creado y vinculado a Google.`, "success");
+  showToast(t("googleProfileCreatedLinked", { name: name || email.split("@")[0] }), "success");
   return await DbManager.getUserById(newId);
 }
 
@@ -1248,7 +1265,7 @@ export async function initGoogleSync() {
   async function deleteDriveData() {
     // 1. Verificar que hay conexión de Google
     if (!isGoogleConfigured() || !accessToken) {
-      showToast("No hay cuenta Google conectada.", "warning");
+      showToast(t("toast.googleNoAccount"), "warning");
       return;
     }
     
@@ -1309,15 +1326,15 @@ export async function initGoogleSync() {
       localStorage.removeItem("rodilloint_last_google_sync");
       localStorage.removeItem("rodilloint_backup_encrypted");
       
-      showToast("✅ Datos de Google Drive eliminados permanentemente.", "success");
+      showToast(t("toast.googleDataDeleted"), "success");
       showToast(t("toast.googleDisconnectAgain"), "info");
       updateStatusUI();
       
     } catch (error) {
       console.error("Error eliminando datos de Drive:", error);
-      showToast(`Error al eliminar datos: ${error.message || "Error desconocido"}`, "error");
+      showToast(t("googleDeleteDataError", { error: error.message || t("googleUnknownError") }), "error");
       if (error.message.includes("403") || error.message.includes("404")) {
-        showToast("No se pudo eliminar el archivo. Puede que no tengas permisos o el archivo ya fue borrado anteriormente.", "warning");
+        showToast(t("toast.googleDeleteFileFailed"), "warning");
       }
     }
   }
@@ -1457,7 +1474,7 @@ function getGoogleBtnText() {
  * Puede llamarse varias veces; se oculta solo cuando se ha llamado a
  * hideGoogleLoading tantas veces como a showGoogleLoading.
  */
-export function showGoogleLoading(message = "Procesando…") {
+export function showGoogleLoading(message = t("googleProcessing")) {
   googleLoadingCount++;
   const overlay = getGoogleLoadingOverlay();
   const textEl = getGoogleLoadingText();

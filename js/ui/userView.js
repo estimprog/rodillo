@@ -201,11 +201,11 @@ export async function loadProfilesGrid() {
 
     const isGoogle = Boolean(u.googleEmail);
     const badgeHtml = isGoogle
-      ? `<div class="user-card-badge" title="Sincronizado con Google Drive (${escapeHtml(u.googleEmail)})">🔗 Google</div>`
-      : `<div class="user-card-badge-local" title="Perfil local en este dispositivo">💾 Local</div>`;
+      ? `<div class="user-card-badge" title="${t("userCardGoogleBadgeTitle", { email: escapeHtml(u.googleEmail) })}">🔗 Google</div>`
+      : `<div class="user-card-badge-local" title="${t("userCardLocalBadgeTitle")}">💾 Local</div>`;
 
     card.innerHTML = `
-      <button class="user-card-delete" title="Eliminar Perfil">&times;</button>
+      <button class="user-card-delete" title="${t("userCardDeleteTitle")}">&times;</button>
       ${badgeHtml}
       <div class="user-avatar">${avatarContent}</div>
       <div class="user-name">${safeName}</div>
@@ -232,12 +232,15 @@ export async function deleteProfileFromSelectScreen(id, name) {
   const isLocal = !user?.googleEmail;
   const lastBackup = localStorage.getItem("rodilloint_last_backup");
 
-  let warningMsg = `¿Estás seguro de que quieres eliminar el perfil de ${name}? Esto borrará sus datos permanentemente.`;
+  let warningMsg = t("deleteProfileConfirm", { name });
   if (isLocal) {
-    warningMsg = `⚠️ ADVERTENCIA: El perfil "${name}" es puramente LOCAL (no está vinculado a Google Drive${lastBackup ? "" : " ni tiene backup exportado"}).\n\nSi lo eliminas, perderás su historial y entrenamientos para siempre.\n\n¿Deseas continuar y borrarlo permanentemente?`;
+    warningMsg = t("deleteProfileLocalWarning", {
+      name,
+      backupNote: lastBackup ? "" : t("noBackupExportedSuffix"),
+    });
   }
 
-  const confirmDel = await showConfirm(warningMsg, "Eliminar definitivamente", "danger");
+  const confirmDel = await showConfirm(warningMsg, t("deleteDefinitelyBtn"), "danger");
   if (confirmDel) {
     try {
       await DbManager.deleteUser(id);
@@ -273,8 +276,8 @@ export async function handleLogout() {
 
   if (wasGoogleConnected) {
     const closeGoogle = await showConfirm(
-      "¿Cerrar también la sesión de Google en este navegador?",
-      "Cerrar Google",
+      t("logoutGoogleConfirm"),
+      t("logoutGoogleBtn"),
       "danger"
     );
     if (closeGoogle && typeof window.disconnectGoogle === "function") {
@@ -420,12 +423,14 @@ export async function handleDeleteProfile() {
   const isLocal = !state.currentUser.googleEmail;
   const lastBackup = localStorage.getItem("rodilloint_last_backup");
 
-  let warningMsg = `¿Estás seguro de que quieres eliminar el perfil de ${state.currentUser.name}? Esto borrará sus datos permanentemente.`;
+  let warningMsg = t("deleteProfileConfirm", { name: state.currentUser.name });
   if (isLocal) {
-    warningMsg = `⚠️ ADVERTENCIA: Este perfil es puramente LOCAL (sin cuenta Google vinculada${lastBackup ? "" : " ni copia en disco"}).\n\nSi lo borras ahora, se eliminarán todos sus entrenamientos, rutas e historial local sin posibilidad de recuperación.\n\n¿Deseas eliminarlo de todos modos?`;
+    warningMsg = t("deleteCurrentProfileLocalWarning", {
+      backupNote: lastBackup ? "" : t("noBackupDiskSuffix"),
+    });
   }
 
-  const confirmDel = await showConfirm(warningMsg, "Eliminar definitivamente", "danger");
+  const confirmDel = await showConfirm(warningMsg, t("deleteDefinitelyBtn"), "danger");
   if (confirmDel) {
     try {
       await DbManager.deleteUser(state.currentUser.id);

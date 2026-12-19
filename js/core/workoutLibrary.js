@@ -5,32 +5,24 @@
 import { state } from '../modules/state.js';
 import { showToast, showConfirm } from '../modules/toast.js';
 import { t } from '../core/i18n.js';
+import {
+  POWER_ZONES,
+  POWER_ZONE_COLORS,
+  getPowerZoneMeta,
+} from './powerZones.js';
 
 export { parseErg, parseWorkoutFile, parseZwo } from "./workoutParsers.js";
 
 /** Clave de almacenamiento local para entrenamientos importados por el usuario */
 const STORAGE_KEY_WORKOUTS = 'rodilloint_saved_workouts';
 
-/** Paleta de colores por zonas de potencia estándar (Z1 - Z6+) */
-export const ZONE_COLORS = {
-  Z1: '#9ca3af', // Recuperación (< 55% FTP)
-  Z2: '#3b82f6', // Resistencia (55% - 75% FTP)
-  Z3: '#10b981', // Tempo (76% - 90% FTP)
-  Z4: '#f59e0b', // Umbral (91% - 105% FTP)
-  Z5: '#f97316', // VO2 Max (106% - 120% FTP)
-  Z6: '#ef4444', // Anaeróbico (121% - 150% FTP)
-  Z7: '#a855f7', // Neuromuscular (> 150% FTP)
-};
+/** Paleta de colores por zonas de potencia estándar (Z1 - Z7) */
+export const ZONE_COLORS = POWER_ZONE_COLORS;
 
 /** Devuelve la zona y el color correspondiente a un % de FTP (0.0 a 2.0+) */
 export function getZoneFromPowerRatio(ratio) {
-  if (ratio < 0.55) return { name: t('zonePower1'), short: 'Z1', color: ZONE_COLORS.Z1 };
-  if (ratio < 0.76) return { name: t('zonePower2'), short: 'Z2', color: ZONE_COLORS.Z2 };
-  if (ratio < 0.91) return { name: t('zonePower3'), short: 'Z3', color: ZONE_COLORS.Z3 };
-  if (ratio < 1.06) return { name: t('zonePower4'), short: 'Z4', color: ZONE_COLORS.Z4 };
-  if (ratio < 1.21) return { name: t('zonePower5'), short: 'Z5', color: ZONE_COLORS.Z5 };
-  if (ratio < 1.51) return { name: t('zonePower6'), short: 'Z6', color: ZONE_COLORS.Z6 };
-  return { name: t('zonePower7'), short: 'Z7', color: ZONE_COLORS.Z7 };
+  const zone = getPowerZoneMeta(ratio);
+  return { name: zone.name, short: zone.short, color: zone.color };
 }
 
 /** Formatea segundos a mm:ss o hh:mm:ss */
@@ -456,28 +448,34 @@ export function renderWorkoutLibrary(filter = 'all', onSelectWorkout, onDeleteWo
   });
 }
 
-export const COGGAN_ZONE_COLORS = {
-  Z1: '#9ca3af',
-  Z2: '#3b82f6',
-  Z3: '#10b981',
-  Z4: '#f59e0b',
-  Z5: '#f97316',
-  Z6: '#ef4444',
-  Z7: '#a855f7',
-};
+export const COGGAN_ZONE_COLORS = POWER_ZONE_COLORS;
+
+const COGGAN_ZONE_RANGES = [
+  { minPct: 0, maxPct: 55 },
+  { minPct: 56, maxPct: 75 },
+  { minPct: 76, maxPct: 90 },
+  { minPct: 91, maxPct: 105 },
+  { minPct: 106, maxPct: 120 },
+  { minPct: 121, maxPct: 150 },
+  { minPct: 151, maxPct: null },
+];
 
 export function getCogganPowerZones(ftp = 200) {
   const safeFtp = Number(ftp) > 30 ? Number(ftp) : 200;
   const pct = (p) => Math.round((p / 100) * safeFtp);
-  return [
-    { zone: 1, short: 'Z1', name: 'Z1 - Recuperacion Activa', color: COGGAN_ZONE_COLORS.Z1, minPct: 0, maxPct: 55, minWatts: 0, maxWatts: pct(55) },
-    { zone: 2, short: 'Z2', name: 'Z2 - Resistencia (Endurance)', color: COGGAN_ZONE_COLORS.Z2, minPct: 56, maxPct: 75, minWatts: pct(56), maxWatts: pct(75) },
-    { zone: 3, short: 'Z3', name: 'Z3 - Tempo', color: COGGAN_ZONE_COLORS.Z3, minPct: 76, maxPct: 90, minWatts: pct(76), maxWatts: pct(90) },
-    { zone: 4, short: 'Z4', name: 'Z4 - Umbral (FTP)', color: COGGAN_ZONE_COLORS.Z4, minPct: 91, maxPct: 105, minWatts: pct(91), maxWatts: pct(105) },
-    { zone: 5, short: 'Z5', name: 'Z5 - Capacidad VO2max', color: COGGAN_ZONE_COLORS.Z5, minPct: 106, maxPct: 120, minWatts: pct(106), maxWatts: pct(120) },
-    { zone: 6, short: 'Z6', name: 'Z6 - Capacidad Anaerobica', color: COGGAN_ZONE_COLORS.Z6, minPct: 121, maxPct: 150, minWatts: pct(121), maxWatts: pct(150) },
-    { zone: 7, short: 'Z7', name: 'Z7 - Potencia Neuromuscular', color: COGGAN_ZONE_COLORS.Z7, minPct: 151, maxPct: null, minWatts: pct(151), maxWatts: null },
-  ];
+  return POWER_ZONES.map((zone, index) => {
+    const range = COGGAN_ZONE_RANGES[index];
+    return {
+      zone: zone.zone,
+      short: zone.short,
+      name: t(zone.labelKey),
+      color: zone.color,
+      minPct: range.minPct,
+      maxPct: range.maxPct,
+      minWatts: pct(range.minPct),
+      maxWatts: range.maxPct === null ? null : pct(range.maxPct),
+    };
+  });
 }
 
 export function renderPowerZonesHtml(ftp = 200) {
@@ -500,7 +498,7 @@ export function renderPowerZonesHtml(ftp = 200) {
     '</div>';
   }).join('');
   return '<div style="margin-top:12px;">' +
-    '<div style="font-size:13px;font-weight:700;margin-bottom:6px;color:white;">Zonas de potencia (Coggan) - FTP ' + safeFtp + ' W</div>' +
+    '<div style="font-size:13px;font-weight:700;margin-bottom:6px;color:white;">' + t("powerZonesTableTitle", { ftp: safeFtp }) + '</div>' +
     rows +
   '</div>';
 }

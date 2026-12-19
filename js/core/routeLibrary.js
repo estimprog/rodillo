@@ -138,7 +138,7 @@ function _buildElevSvg(distances, elevations) {
 export async function renderRouteLibrary() {
   const container = document.getElementById('route-library-list');
   if (!container) return;
-  container.innerHTML = "<p class='route-library-empty'>Cargando rutas...</p>";
+  container.innerHTML = `<p class='route-library-empty'>${t("routeLibraryLoading")}</p>`;
 
   try {
     const userId = state.currentUser?.id;
@@ -169,7 +169,7 @@ export async function renderRouteLibrary() {
     const allRoutes = filter === 'app' ? appRoutes : filter === 'user' ? userRoutes : [...appRoutes, ...userRoutes];
 
     if (allRoutes.length === 0) {
-      container.innerHTML = "<p class='route-library-empty'>No hay rutas. Usa el boton Añadir ruta GPX/TCX para guardar una.</p>";
+      container.innerHTML = `<p class='route-library-empty'>${t("routeLibraryEmpty")}</p>`;
       return;
     }
 
@@ -181,7 +181,7 @@ export async function renderRouteLibrary() {
     }
   } catch (err) {
     console.error('Error cargando biblioteca de rutas:', err);
-    container.innerHTML = "<p class='route-library-error'>Error al cargar las rutas. Intentalo de nuevo.</p>";
+    container.innerHTML = `<p class='route-library-error'>${t("routeLibraryLoadError")}</p>`;
   }
 }
 
@@ -197,11 +197,11 @@ export function buildRouteCardEl(route) {
     '<div class="route-library-graphs">' +
       '<svg class="rl-track-svg" viewBox="0 0 100 56" xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="100" height="56" fill="rgba(0,0,0,0.2)" rx="6"/>' +
-        '<text x="50" y="32" text-anchor="middle" fill="#666" font-size="9" font-family="sans-serif">Cargando...</text>' +
+        '<text x="50" y="32" text-anchor="middle" fill="#666" font-size="9" font-family="sans-serif">' + t("loadingLabel") + '</text>' +
       '</svg>' +
       '<svg class="rl-elev-svg" viewBox="0 0 100 56" xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="100" height="56" fill="rgba(0,0,0,0.2)" rx="6"/>' +
-        '<text x="50" y="32" text-anchor="middle" fill="#666" font-size="9" font-family="sans-serif">Cargando...</text>' +
+        '<text x="50" y="32" text-anchor="middle" fill="#666" font-size="9" font-family="sans-serif">' + t("loadingLabel") + '</text>' +
       '</svg>' +
     '</div>' +
     '<div class="route-library-details">' +
@@ -269,7 +269,7 @@ export async function loadRouteCardData(card, route) {
   } catch (e) {
     console.warn('Error procesando ruta "' + routeName + '":', e);
     const statsDd = card.querySelectorAll('.route-library-stats dd');
-    if (statsDd.length > 0) statsDd[0].textContent = 'Error';
+    if (statsDd.length > 0) statsDd[0].textContent = t("errorLabel");
   }
 
   // Botón usar ruta
@@ -277,7 +277,7 @@ export async function loadRouteCardData(card, route) {
   if (selectBtn) {
     selectBtn.addEventListener('click', async () => {
       selectBtn.disabled = true;
-      selectBtn.textContent = 'Cargando...';
+      selectBtn.textContent = t("loadingLabel");
       try {
         if (!route._parsed) {
           let gpxText = route._gpxText || route.gpxText;
@@ -307,7 +307,7 @@ export async function loadRouteCardData(card, route) {
         console.error('Error cargando ruta:', err);
         showToast(t('routeLoadCheckFile'), 'error');
         selectBtn.disabled = false;
-        selectBtn.textContent = 'Usar';
+        selectBtn.textContent = t("useBtn");
       }
     });
   }
@@ -317,7 +317,7 @@ export async function loadRouteCardData(card, route) {
   if (trimBtn) {
     trimBtn.addEventListener('click', async () => {
       trimBtn.disabled = true;
-      trimBtn.textContent = 'Cargando...';
+      trimBtn.textContent = t("loadingLabel");
       try {
         if (!route._parsed) {
           let gpxText = route._gpxText || route.gpxText;
@@ -340,7 +340,7 @@ export async function loadRouteCardData(card, route) {
         state.routeName = rName;
         state.currentMode = 'ROUTE';
         const label = document.getElementById('gpx-filename-label');
-        if (label) label.textContent = 'Ruta: ' + rName;
+        if (label) label.textContent = t("routeLabel", { name: rName });
         if (typeof window.openRouteModal === 'function') {
           window.openRouteModal();
         }
@@ -357,9 +357,9 @@ export async function loadRouteCardData(card, route) {
   // Botón eliminar (solo rutas de usuario)
   const deleteBtn = card.querySelector('.route-library-delete');
   if (deleteBtn) {
-    const rName = route.name || route.fileName || 'Ruta';
+    const rName = route.name || route.fileName || t("unnamedRoute");
     deleteBtn.addEventListener('click', async () => {
-      if (!await showConfirm('¿Eliminar la ruta "' + rName + '"?', 'Eliminar', 'danger')) return;
+      if (!await showConfirm(t("deleteRouteConfirm", { name: rName }), t("deleteBtn"), 'danger')) return;
       try {
         await DbManager.deleteSavedRoute(route.id);
         await renderRouteLibrary();
@@ -413,7 +413,7 @@ export async function populateSessionSavedRoutes() {
   const select = document.getElementById('session-saved-route-select');
   const statusEl = document.getElementById('session-saved-route-status');
   if (!select) return;
-  select.innerHTML = "<option value=''>Cargando rutas...</option>";
+  select.innerHTML = `<option value=''>${t("routeLibraryLoading")}</option>`;
   if (statusEl) statusEl.textContent = '';
   try {
     let appRoutes = [];
@@ -439,14 +439,14 @@ export async function populateSessionSavedRoutes() {
     for (const route of allRoutes) {
       const opt = document.createElement('option');
       opt.value = String(route.id);
-      opt.textContent = (route.source === 'app' ? '[App] ' : '') + (route.name || route.fileName || ('Ruta ' + route.id));
+      opt.textContent = (route.source === 'app' ? '[App] ' : '') + (route.name || route.fileName || t("routeFallbackName", { id: route.id }));
       opt.dataset.source = route.source;
       if (route.file) opt.dataset.file = route.file;
       select.appendChild(opt);
     }
   } catch (err) {
     console.error('Error cargando rutas en el modal:', err);
-    select.innerHTML = "<option value=''>Error al cargar rutas</option>";
+    select.innerHTML = `<option value=''>${t("routeLibraryLoadErrorShort")}</option>`;
   }
 }
 
@@ -497,7 +497,7 @@ export async function loadSavedRouteInSessionModal(button) {
     state.routeSegmentOffsetKm = 0;
     state.routeOriginalTotalKm = null;
     const label = document.getElementById('gpx-filename-label');
-    if (label) label.textContent = 'Ruta cargada: ' + routeName;
+    if (label) label.textContent = t("routeLoadedLabel", { name: routeName });
     setStatus(t("routeLoadedOk", { name: routeName }));
     if (typeof window.updateRouteSegmentControls === 'function') {
       window.updateRouteSegmentControls();
