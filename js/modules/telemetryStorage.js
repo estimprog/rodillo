@@ -26,12 +26,11 @@ async function saveTelemetryPoint() {
   const nowTs = Date.now();
   if (!state.lastTelemetryTimestamp) state.lastTelemetryTimestamp = nowTs;
   const dt = (nowTs - state.lastTelemetryTimestamp) / 1000.0; // seconds
-  let increment = 0.0;
   if (!state.isPaused && dt > 0 && dt < 10) {
     // Use trapezoidal integration between lastTelemetrySpeed and currentSpeed for better accuracy
     const lastSp = state.lastTelemetrySpeed !== undefined ? state.lastTelemetrySpeed : state.currentSpeed || 0;
     const currSp = state.currentSpeed || 0;
-    increment = ((lastSp + currSp) / 2.0 / 3600.0) * dt; // km
+    const increment = ((lastSp + currSp) / 2.0 / 3600.0) * dt; // km
     if (currSp > 0 || lastSp > 0) {
       state.totalDistance += increment;
     }

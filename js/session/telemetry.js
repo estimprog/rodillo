@@ -81,8 +81,8 @@ function onPowerReceived(power) {
   // Usar zonas personalizadas del estado, divididas por 100 para obtener el factor
   const z = state.powerZones || [55, 75, 88, 95, 106];
 
-  let zoneColor = "#10b981";
-  let activeZoneIndex = 0;
+  let zoneColor;
+  let activeZoneIndex;
 
   if (power < ftp * (z[0] / 100)) {
     zoneColor = "#6b7280";

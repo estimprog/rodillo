@@ -190,7 +190,6 @@ export function parseErg(textContent, fileName = 'Entrenamiento ERG') {
       inCourseData = true;
       continue;
     } else if (line === '[END COURSE DATA]') {
-      inCourseData = false;
       break;
     }
 

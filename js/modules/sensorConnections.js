@@ -336,7 +336,7 @@ export function createSensorConnectionsController() {
       ?.addEventListener("click", async () => {
         const status = document.getElementById("ble-diag-copy-status");
         const report = buildBleReport();
-        let copied = false;
+        let copied;
         try {
           await navigator.clipboard.writeText(report);
           copied = true;

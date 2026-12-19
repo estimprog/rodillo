@@ -9,6 +9,8 @@ export function createMapCameraController({
   let baseFpvZoom = null;
   let zoomPending = false;
   let animationFrame = null;
+  // Estabilización con FreeCamera desactivada; se conserva el código por si se retoma.
+  const FREE_CAMERA_STABILIZATION_ENABLED = false;
   // Desviación manual de la cámara FPV respecto a la dirección de la ruta.
   let fpvBearingOffset = 0;
 
@@ -119,7 +121,7 @@ export function createMapCameraController({
     }
     if (!currentLngLat || !targetLngLat) return;
 
-    if (false && typeof state.map.getFreeCameraOptions === "function") {
+    if (FREE_CAMERA_STABILIZATION_ENABLED && typeof state.map.getFreeCameraOptions === "function") {
       try {
         const camera = state.map.getFreeCameraOptions();
         const elevation = getCameraElevation(currentLngLat);

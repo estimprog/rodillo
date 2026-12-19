@@ -34,6 +34,9 @@ export default defineConfig([
     },
     rules: {
       "no-undef": "error",
+      "no-redeclare": "error",
+      "no-dupe-else-if": "error",
+      "no-useless-assignment": "error",
     },
   },
   {

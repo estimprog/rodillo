@@ -776,7 +776,7 @@ async function stopSessionFlow(options = {}) {
 
   // Distance / Speed averages
   const duration = document.getElementById("workout-timer").textContent;
-  let finalDistance = state.totalDistance; // km
+  let finalDistance; // km
 
   try {
     setSessionSaveStatus("Guardando sesión...", "var(--accent-blue)");

@@ -20,7 +20,6 @@ export function createSessionController({
   state,
   sessionTimer,
   showRouteModal,
-  startSession,
   applyTrainerSlope,
   updateVirtualGearDisplay,
   toggleRemoteRoomPanel,
@@ -461,7 +460,7 @@ function startTimerInterval() {
         const recentRealMovement =
           recentMovement &&
           (realSpeed > 1.5 || state.currentPower > 15 || state.currentCadence > 15);
-        let simulated = false;
+        let simulated;
 
         // Fisica unificada: potencia + pendiente real (freewheeling o pedaleo en bajada).
         // Usa la potencia suavizada (3 s) para que la velocidad no salte con cada muestra.

@@ -971,46 +971,6 @@ async function connect(side, knownDevice = null, opts = {}) {
         for (const btn of newlyPressed) {
           handleButtonPress(side, btn);
         }
-      } else if (msg.type === "buttons" && msg.mask !== null) {
-        conn.lastMask = msg.mask;
-        const pressed = maskToPressed(msg.mask);
-        const nowMs = Date.now();
-
-        // Auto-liberar botones "pegados" si se perdió el evento de soltado.
-        const STUCK_BUTTON_MS = 8000;
-        if (conn.pressedSince) {
-          for (const [btn, since] of [...conn.pressedSince.entries()]) {
-            if (nowMs - since > STUCK_BUTTON_MS && conn.pressed?.has(btn)) {
-              conn.pressed.delete(btn);
-              conn.pressedSince.delete(btn);
-              handleButtonRelease(side, btn);
-              debugLog("[ZwiftClick]", side, "stuck release:", btn);
-            }
-          }
-        }
-
-        const previous = conn.pressed || new Set();
-        conn.pressed = new Set(pressed);
-        // Mantener timestamps de pulsación (para detectar botones pegados).
-        if (!conn.pressedSince) conn.pressedSince = new Map();
-        for (const btn of pressed) {
-          if (!conn.pressedSince.has(btn)) conn.pressedSince.set(btn, nowMs);
-        }
-        for (const btn of [...conn.pressedSince.keys()]) {
-          if (!conn.pressed.has(btn)) conn.pressedSince.delete(btn);
-        }
-
-        const newlyPressed = pressed.filter((btn) => !previous.has(btn));
-        const released = [...previous].filter((btn) => !conn.pressed.has(btn));
-        if (newlyPressed.length > 0) {
-          conn.buttonPressCount = (conn.buttonPressCount || 0) + newlyPressed.length;
-          debugLog("[ZwiftClick]", side, "pressed:", newlyPressed.join(','));
-        }
-        // Al soltar se detiene cualquier repetición de pulsación mantenida.
-        for (const btn of released) handleButtonRelease(side, btn);
-        for (const btn of newlyPressed) {
-          handleButtonPress(side, btn);
-        }
       } else if (msg.type === "battery") {
         conn.battery = msg.percent;
         updateBattery(side, msg.percent);
@@ -1268,7 +1228,7 @@ function migrateLegacyMappingIfNeeded() {
 
 async function tryAutoReconnectZwiftClick() {
   if (!navigator.bluetooth?.getDevices) return;
-  let devices = [];
+  let devices;
   try {
     devices = await navigator.bluetooth.getDevices();
   } catch {
