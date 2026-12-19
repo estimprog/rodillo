@@ -345,6 +345,7 @@ async function startSession() {
     // Clean history array values
     state.powerHistory = [];
     state.hrHistory = [];
+    state.timeInHrZones = [0, 0, 0, 0, 0];
     state.speedHistory = [];
     state._lastRealSpeed = 0;
     state._lastRealSpeedTime = 0;

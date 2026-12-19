@@ -24,13 +24,13 @@ export const ZONE_COLORS = {
 
 /** Devuelve la zona y el color correspondiente a un % de FTP (0.0 a 2.0+) */
 export function getZoneFromPowerRatio(ratio) {
-  if (ratio < 0.55) return { name: 'Z1 - Recuperación', short: 'Z1', color: ZONE_COLORS.Z1 };
-  if (ratio < 0.76) return { name: 'Z2 - Resistencia', short: 'Z2', color: ZONE_COLORS.Z2 };
-  if (ratio < 0.91) return { name: 'Z3 - Tempo', short: 'Z3', color: ZONE_COLORS.Z3 };
-  if (ratio < 1.06) return { name: 'Z4 - Umbral', short: 'Z4', color: ZONE_COLORS.Z4 };
-  if (ratio < 1.21) return { name: 'Z5 - VO2 Max', short: 'Z5', color: ZONE_COLORS.Z5 };
-  if (ratio < 1.51) return { name: 'Z6 - Anaeróbico', short: 'Z6', color: ZONE_COLORS.Z6 };
-  return { name: 'Z7 - Neuromuscular', short: 'Z7', color: ZONE_COLORS.Z7 };
+  if (ratio < 0.55) return { name: t('zonePower1'), short: 'Z1', color: ZONE_COLORS.Z1 };
+  if (ratio < 0.76) return { name: t('zonePower2'), short: 'Z2', color: ZONE_COLORS.Z2 };
+  if (ratio < 0.91) return { name: t('zonePower3'), short: 'Z3', color: ZONE_COLORS.Z3 };
+  if (ratio < 1.06) return { name: t('zonePower4'), short: 'Z4', color: ZONE_COLORS.Z4 };
+  if (ratio < 1.21) return { name: t('zonePower5'), short: 'Z5', color: ZONE_COLORS.Z5 };
+  if (ratio < 1.51) return { name: t('zonePower6'), short: 'Z6', color: ZONE_COLORS.Z6 };
+  return { name: t('zonePower7'), short: 'Z7', color: ZONE_COLORS.Z7 };
 }
 
 /** Formatea segundos a mm:ss o hh:mm:ss */

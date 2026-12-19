@@ -14,15 +14,15 @@ import {
 } from "../modules/zwiftClick.js";
 
 const SIDES = ["LEFT", "RIGHT"];
-const SIDE_NAMES = { LEFT: "izquierdo", RIGHT: "derecho" };
+const sideName = (side) => t(side === "LEFT" ? "sideLeft" : "sideRight");
 let initialized = false;
 let returnToSettings = false;
 
 function getGroupedActions() {
   const groups = new Map();
   for (const action of ZWIFT_CLICK_ACTIONS) {
-    if (!groups.has(action.group)) groups.set(action.group, []);
-    groups.get(action.group).push(action);
+    if (!groups.has(action.groupKey)) groups.set(action.groupKey, []);
+    groups.get(action.groupKey).push(action);
   }
   return groups;
 }
@@ -30,16 +30,16 @@ function getGroupedActions() {
 function renderOptions(currentAction) {
   const groups = getGroupedActions();
   return [...groups.entries()]
-    .map(([group, actions]) => {
+    .map(([groupKey, actions]) => {
       const options = actions
         .map(
           (action) =>
             `<option value="${action.id}"${
               action.id === currentAction ? " selected" : ""
-            }>${action.label}</option>`,
+            }>${t(action.labelKey)}</option>`,
         )
         .join("");
-      return `<optgroup label="${group}">${options}</optgroup>`;
+      return `<optgroup label="${t(groupKey)}">${options}</optgroup>`;
     })
     .join("");
 }
@@ -58,7 +58,11 @@ function renderButtonRow(side, button, press) {
         data-side="${side}"
         data-button="${button}"
         data-press="${press}"
-        aria-label="Pulsación ${press === "short" ? "corta" : "larga (mantener)"} del botón ${ZWIFT_CLICK_BUTTON_LABELS[button]} (${SIDE_NAMES[side]})"
+        aria-label="${t("zwiftPressAria", {
+          press: press === "short" ? t("pressShort") : t("pressLongHold"),
+          button: ZWIFT_CLICK_BUTTON_LABELS[button],
+          side: sideName(side),
+        })}"
       >${renderOptions(value)}</select>
     </div>
   `;
@@ -158,7 +162,7 @@ export function initZwiftClickConfig() {
       ?.addEventListener("click", () => {
         restoreZwiftClickMapping(side);
         renderMapping();
-        showToast(`Mando ${SIDE_NAMES[side]} restaurado`, "info", 1200);
+        showToast(t("remoteRestored", { side: sideName(side) }), "info", 1200);
       });
   }
 

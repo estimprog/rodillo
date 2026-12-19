@@ -9,12 +9,13 @@
 import { DbManager } from "../db.js";
 import { showToast } from "./toast.js";
 import { playWorkoutBeep } from "../core/workoutEngine.js";
+import { t } from "../core/i18n.js";
 
 const RECORD_TYPES = [
-  { key: "sprint_5s", windowSec: 5, minSamples: 5, label: "Sprint 5s" },
-  { key: "anaerobic_1min", windowSec: 60, minSamples: 60, label: "Anaeróbico 1min" },
-  { key: "vo2max_5m", windowSec: 300, minSamples: 300, label: "VO2Max 5min" },
-  { key: "ftp_20m", windowSec: 1200, minSamples: 1200, label: "FTP 20min" },
+  { key: "sprint_5s", windowSec: 5, minSamples: 5, labelKey: "recordSprint5s" },
+  { key: "anaerobic_1min", windowSec: 60, minSamples: 60, labelKey: "recordAnaerobic1m" },
+  { key: "vo2max_5m", windowSec: 300, minSamples: 300, labelKey: "recordVo2max5m" },
+  { key: "ftp_20m", windowSec: 1200, minSamples: 1200, labelKey: "recordFtp20m" },
 ];
 
 let _userId = null;
@@ -93,9 +94,10 @@ export function stopSession() {
     // Alerta sonora discreta
     try { playWorkoutBeep(740, 0.25, 0.3); } catch (e) { /* noop */ }
     const parts = newRecords.map((r) => {
-      const t = RECORD_TYPES.find((x) => x.key === r.type);
-      return `${t?.label ?? r.type}: ${r.value} W`;
+      const type = RECORD_TYPES.find((x) => x.key === r.type);
+      const label = type ? t(type.labelKey) : r.type;
+      return `${label}: ${r.value} W`;
     });
-    showToast(`🏆 Nuevo(s) récords!!! ${parts.join(", ")}`, "success", 6000);
+    showToast(t("recordNewToast", { records: parts.join(", ") }), "success", 6000);
   }
 }

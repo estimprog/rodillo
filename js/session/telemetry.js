@@ -3,6 +3,11 @@
 // sesión y factor de velocidad virtual. Extraído de app.js como fábrica para
 // inyectar las dependencias del núcleo de la app.
 
+import {
+  getHeartRateZoneIndex,
+  HR_ZONE_COLORS,
+} from "../core/hrZones.js";
+
 export function createTelemetryHandlers({
   state,
   setElText,
@@ -126,20 +131,8 @@ function onHeartRateReceived(hr) {
   setElText("metrics-hr", hr);
 
   const maxHr = state.currentUser ? state.currentUser.maxHeartRate : 190;
-  const ratio = hr / maxHr;
-  let zoneColor = "#6b7280";
-
-  if (ratio < 0.6) {
-    zoneColor = "#6b7280";
-  } else if (ratio < 0.7) {
-    zoneColor = "#3b82f6";
-  } else if (ratio < 0.8) {
-    zoneColor = "#10b981";
-  } else if (ratio < 0.9) {
-    zoneColor = "#f59e0b";
-  } else {
-    zoneColor = "#ef4444";
-  }
+  const zoneIndex = getHeartRateZoneIndex(hr, maxHr);
+  const zoneColor = zoneIndex >= 0 ? HR_ZONE_COLORS[zoneIndex] : "#6b7280";
 
   const hrEl = document.getElementById("metrics-hr");
   if (hrEl) {
@@ -153,6 +146,7 @@ function onHeartRateReceived(hr) {
 
   if (state.isSessionActive && !state.isPaused) {
     state.hrHistory.push(hr);
+    if (zoneIndex >= 0) state.timeInHrZones[zoneIndex]++;
     updateSessionAverages();
   }
 }

@@ -81,6 +81,7 @@ export function translateDashboardUi({ t, updateFullscreenButton }) {
       "summary-heading": t("summaryHeading"),
       "summary-intro": t("summaryIntro"),
       "summary-zones-heading": t("summaryZonesHeading"),
+      "summary-hr-zones-heading": t("summaryHrZonesHeading"),
       "btn-export-gpx": t("exportGpx"),
       "btn-export-csv": t("exportCsv"),
       "btn-export-fit": t("exportFit"),

@@ -1,5 +1,7 @@
 /** Parsing and format detection for structured cycling workouts. */
 
+import { t } from "./i18n.js";
+
 /* ==========================================================================
    PARSERS: .ZWO (Zwift XML) Y .ERG / .MRC (Computrainer)
    ========================================================================== */
@@ -116,7 +118,7 @@ export function parseZwo(xmlString, fileName = 'Entrenamiento ZWO') {
           powerStart: onPower,
           powerEnd: onPower,
           cadence,
-          text: `Intervalo ${r + 1}/${repeat} (Trabajo)`,
+          text: t("workoutStepIntervalWork", { current: r + 1, total: repeat }),
         });
         steps.push({
           id: `zwo_step_${stepIndex++}`,
@@ -125,7 +127,7 @@ export function parseZwo(xmlString, fileName = 'Entrenamiento ZWO') {
           powerStart: offPower,
           powerEnd: offPower,
           cadence: cadenceRest || cadence,
-          text: `Recuperación ${r + 1}/${repeat}`,
+          text: t("workoutStepRecovery", { current: r + 1, total: repeat }),
         });
         totalDurationSeconds += (onDuration + offDuration);
       }
@@ -137,7 +139,7 @@ export function parseZwo(xmlString, fileName = 'Entrenamiento ZWO') {
         powerStart: 0.65,
         powerEnd: 0.65,
         cadence,
-        text: text || 'Ritmo libre',
+        text: text || t("workoutStepFreeRide"),
       });
       totalDurationSeconds += duration;
     }

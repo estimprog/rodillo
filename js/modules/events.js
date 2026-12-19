@@ -740,7 +740,7 @@ export function bindEvents(handlers) {
     const missingCog = !Number(cogInput?.value);
     if (!missingChainring && !missingCog) return;
     showToast(
-      "Para usar las marchas virtuales, introduce el plato y el piñón en Ajustes.",
+      t("virtualGearsMissingConfig"),
       "warning",
     );
     (missingChainring ? chainringInput : cogInput)?.focus();

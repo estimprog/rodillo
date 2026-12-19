@@ -24,19 +24,19 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const safeName = String(workout.name || "entrenamiento")
+      const safeName = String(workout.name || t("weUntitledWorkout"))
         .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
-        .trim() || "entrenamiento";
+        .trim() || t("weUntitledWorkout");
       link.href = url;
       link.download = `${safeName}.zwo`;
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-      showToast(`Entrenamiento exportado: ${safeName}.zwo`, "success");
+      showToast(t("weExportSuccess", { file: `${safeName}.zwo` }), "success");
     } catch (error) {
       console.error("No se pudo exportar el entrenamiento ZWO:", error);
-      showToast("No se pudo exportar el entrenamiento.", "error");
+      showToast(t("weExportError"), "error");
     }
   }
 
@@ -47,13 +47,13 @@ export function createWorkoutEditorController({ refreshLibrary }) {
     group.className = "workout-editor-group";
     group.innerHTML = `
       <div class="workout-editor-group-header">
-        <label>Repetir este grupo
+        <label>${t("weRepeatGroup")}
           <input data-workout-group-repeat type="number" min="1" max="50" step="1" value="${repeat}" required />
         </label>
-        <button class="btn btn-dark btn-sm workout-editor-remove-group" type="button" aria-label="Eliminar grupo">Eliminar grupo</button>
+        <button class="btn btn-dark btn-sm workout-editor-remove-group" type="button" aria-label="${t("weRemoveGroup")}">${t("weRemoveGroup")}</button>
       </div>
       <div class="workout-editor-group-steps"></div>
-      <button class="btn btn-dark btn-sm workout-editor-add-group-step" type="button">＋ Añadir bloque al grupo</button>
+      <button class="btn btn-dark btn-sm workout-editor-add-group-step" type="button">${t("weAddBlockToGroup")}</button>
     `;
     container.append(group);
     const stepContainer = group.querySelector(".workout-editor-group-steps");
@@ -77,31 +77,31 @@ export function createWorkoutEditorController({ refreshLibrary }) {
     const row = document.createElement("div");
     row.className = "workout-editor-step";
     row.innerHTML = `
-      <label>Tipo
+      <label>${t("weStepType")}
         <select data-workout-field="type">
-          <option value="warmup">Calentamiento</option>
-          <option value="steady">Sostenido</option>
-          <option value="interval">Intervalo</option>
-          <option value="ramp">Rampa</option>
-          <option value="cooldown">Recuperación</option>
+          <option value="warmup">${t("weStepWarmup")}</option>
+          <option value="steady">${t("weStepSteady")}</option>
+          <option value="interval">${t("weStepInterval")}</option>
+          <option value="ramp">${t("weStepRamp")}</option>
+          <option value="cooldown">${t("weStepCooldown")}</option>
         </select>
       </label>
-      <label>Duración (min)
+      <label>${t("weDurationMin")}
         <input data-workout-field="minutes" type="number" min="0" max="600" step="1" value="${Math.floor(durationSeconds / 60)}" />
       </label>
-      <label>Segundos
+      <label>${t("weSeconds")}
         <input data-workout-field="seconds" type="number" min="0" max="59" step="1" value="${durationSeconds % 60}" />
       </label>
-      <label><span class="workout-editor-power-start-label">Potencia inicial</span>
+      <label><span class="workout-editor-power-start-label">${t("wePowerStart")}</span>
         <input data-workout-field="powerStart" type="number" min="0" max="1200" step="1" value="${powerStart}" required />
       </label>
-      <label><span class="workout-editor-power-end-label">Potencia final</span>
+      <label><span class="workout-editor-power-end-label">${t("wePowerEnd")}</span>
         <input data-workout-field="powerEnd" type="number" min="0" max="1200" step="1" value="${powerEnd}" required />
       </label>
-      <label>Cadencia rpm
-        <input data-workout-field="cadence" type="number" min="0" max="200" step="1" placeholder="Opcional" value="${cadence}" />
+      <label>${t("weCadenceRpm")}
+        <input data-workout-field="cadence" type="number" min="0" max="200" step="1" placeholder="${t("weOptional")}" value="${cadence}" />
       </label>
-      <button class="btn btn-dark btn-sm workout-editor-remove" type="button" aria-label="Eliminar bloque">✕</button>
+      <button class="btn btn-dark btn-sm workout-editor-remove" type="button" aria-label="${t("weRemoveBlock")}">✕</button>
     `;
     const typeInput = row.querySelector('[data-workout-field="type"]');
     if (typeInput) typeInput.value = step.type || "steady";
@@ -149,16 +149,19 @@ export function createWorkoutEditorController({ refreshLibrary }) {
     chart.innerHTML = steps.length
       ? renderWorkoutThumbnailSvg(previewWorkout, state.currentUser?.ftp || 200, 640, 100)
       : "";
-    summary.textContent = `${steps.length} bloques · ${formatDuration(totalDurationSeconds)}`;
+    summary.textContent = t("weBlocksCount", {
+      count: steps.length,
+      duration: formatDuration(totalDurationSeconds),
+    });
   }
 
   function updateWorkoutEditorUnitLabels() {
     const suffix = editorUnit === "watts" ? "(W)" : "(% FTP)";
     document.querySelectorAll(".workout-editor-power-start-label").forEach((label) => {
-      label.textContent = `Potencia inicial ${suffix}`;
+      label.textContent = `${t("wePowerStart")} ${suffix}`;
     });
     document.querySelectorAll(".workout-editor-power-end-label").forEach((label) => {
-      label.textContent = `Potencia final ${suffix}`;
+      label.textContent = `${t("wePowerEnd")} ${suffix}`;
     });
   }
 
@@ -196,8 +199,8 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       ? t("weEditTitle")
       : mode === "copy" ? t("weCopyTitle") : t("weTitle");
     document.getElementById("btn-save-created-workout").textContent = isEditing
-      ? "Guardar cambios"
-      : mode === "copy" ? "Guardar copia" : "Guardar entrenamiento";
+      ? t("weSaveChanges")
+      : mode === "copy" ? t("weSaveCopy") : t("weSaveWorkout");
     document.getElementById("workout-editor-name").value = mode === "copy" && workout
       ? `${workout.name} (copia)`
       : workout?.name || "";
@@ -237,7 +240,7 @@ export function createWorkoutEditorController({ refreshLibrary }) {
     const steps = getWorkoutEditorSteps();
     const isFtpUnit = document.getElementById("workout-editor-unit")?.value === "ftp";
     if (!name) {
-      showToast("Escribe un nombre para el entrenamiento.", "warning");
+      showToast(t("weNameRequired"), "warning");
       nameInput?.focus();
       return;
     }
@@ -254,7 +257,7 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       (!isFtpUnit && (step.powerStart > 1200 || step.powerEnd > 1200)) ||
       (step.cadence !== undefined && (!Number.isFinite(step.cadence) || step.cadence < 0 || step.cadence > 200))
     )) {
-      showToast("Revisa los bloques: cada uno debe tener duración y potencias válidas.", "warning");
+      showToast(t("weInvalidBlocks"), "warning");
       return;
     }
 
@@ -263,15 +266,15 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       ? getAllWorkouts("user").find((workout) => workout.id === editorSourceId)
       : null;
     if (saveMode === "edit" && !existingWorkout) {
-      showToast("No se encontró el entrenamiento que intentas editar.", "error");
+      showToast(t("weEditNotFound"), "error");
       closeWorkoutEditor();
       return;
     }
     const workout = {
       id: existingWorkout?.id || `custom-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`,
       name,
-      description: document.getElementById("workout-editor-description")?.value.trim() || "Entrenamiento creado en RodilloInt.",
-      author: existingWorkout?.author || state.currentUser?.name || "Usuario",
+      description: document.getElementById("workout-editor-description")?.value.trim() || t("weDefaultDescription"),
+      author: existingWorkout?.author || state.currentUser?.name || t("weDefaultAuthor"),
       totalDurationSeconds,
       steps,
     };
@@ -286,15 +289,15 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       refreshLibrary("user");
       showToast(
         saveMode === "edit"
-          ? `Entrenamiento actualizado: ${workout.name}`
+          ? t("weSaveSuccessEdit", { name: workout.name })
           : saveMode === "copy"
-            ? `Copia creada: ${workout.name}`
-            : `Entrenamiento creado: ${workout.name}`,
+            ? t("weSaveSuccessCopy", { name: workout.name })
+            : t("weSaveSuccessCreate", { name: workout.name }),
         "success",
       );
     } catch (error) {
       console.error("No se pudo guardar el entrenamiento creado:", error);
-      showToast("No se pudo guardar el entrenamiento. Comprueba el espacio disponible en el navegador.", "error");
+      showToast(t("weSaveError"), "error");
     }
   }
 
@@ -310,11 +313,11 @@ export function createWorkoutEditorController({ refreshLibrary }) {
       state.currentMode = "ERG";
       state.connectionsReturnScreen = "workouts";
       saveStateToLocalStorage();
-      showToast(`Entrenamiento importado: ${workout.name}`, "success");
+      showToast(t("weImportSuccess", { name: workout.name }), "success");
       refreshLibrary("user");
     } catch (error) {
       console.error("No se pudo importar el entrenamiento:", error);
-      showToast(error?.message || "No se pudo importar el entrenamiento.", "error");
+      showToast(error?.message || t("weImportError"), "error");
     } finally {
       event.target.value = "";
     }

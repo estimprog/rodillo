@@ -31,11 +31,18 @@ function renderSummaryMetrics(metrics) {
   const adherenceCard = document.getElementById("summary-erg-adherence-card");
   if (adherenceCard) {
     adherenceCard.hidden = !metrics.workoutAdherence;
+    const adherenceDetail = document.getElementById("summary-erg-adherence-detail");
     if (metrics.workoutAdherence) {
       document.getElementById("summary-erg-adherence").textContent =
         `${metrics.workoutAdherence.percent}%`;
-      document.getElementById("summary-erg-adherence-detail").textContent =
-        `${metrics.workoutAdherence.inRangeSeconds} de ${metrics.workoutAdherence.sampleCount} s · margen ±5% (mín. 5 W)`;
+      if (adherenceDetail) {
+        adherenceDetail.textContent = t("summaryErgAdherenceDetail", {
+          inRange: metrics.workoutAdherence.inRangeSeconds,
+          total: metrics.workoutAdherence.sampleCount,
+        });
+      }
+    } else if (adherenceDetail) {
+      adherenceDetail.textContent = t("summaryErgNoValidReadings");
     }
   }
 
@@ -43,6 +50,26 @@ function renderSummaryMetrics(metrics) {
     "summary-zones-chart",
     metrics.timeInPowerZones,
   );
+
+  const hrZoneSeconds = Array.isArray(metrics.timeInHrZones)
+    ? metrics.timeInHrZones.reduce(
+        (total, seconds) => total + (Number(seconds) || 0),
+        0,
+      )
+    : 0;
+  const hasHrZones = hrZoneSeconds > 0;
+  const hrZonesHeading = document.getElementById("summary-hr-zones-heading");
+  const hrZonesChart = document.getElementById("summary-hr-zones-chart");
+  if (hrZonesHeading) hrZonesHeading.hidden = !hasHrZones;
+  if (hrZonesChart) {
+    hrZonesChart.hidden = !hasHrZones;
+    if (hasHrZones) {
+      ChartsManager.initHrZonesChart(
+        "summary-hr-zones-chart",
+        metrics.timeInHrZones,
+      );
+    }
+  }
 }
 
 function getWorkoutPowerAdherence(samples) {

@@ -3,6 +3,8 @@
  * Módulo puro: funciones matemáticas deterministas sin dependencias directas del DOM.
  */
 
+import { t } from "./i18n.js";
+
 /**
  * Calcula la potencia normalizada (NP) según el algoritmo estándar de Coggan:
  * 1. Media móvil de 30 segundos.
@@ -317,11 +319,11 @@ export function getPowerZone(watts, ftp) {
   const safeFtp = Number(ftp) || 200;
   const pct = (Number(watts) || 0) / safeFtp;
 
-  if (pct < 0.55) return { zone: 1, name: "Z1 Recuperación Activa", color: "#9ca3af" };
-  if (pct < 0.76) return { zone: 2, name: "Z2 Resistencia", color: "#3b82f6" };
-  if (pct < 0.91) return { zone: 3, name: "Z3 Tempo", color: "#10b981" };
-  if (pct < 1.06) return { zone: 4, name: "Z4 Umbral", color: "#f59e0b" };
-  if (pct < 1.21) return { zone: 5, name: "Z5 VO2 Máx", color: "#f97316" };
-  if (pct < 1.51) return { zone: 6, name: "Z6 Capacidad Anaeróbica", color: "#ef4444" };
-  return { zone: 7, name: "Z7 Potencia Neuromuscular", color: "#a855f7" };
+  if (pct < 0.55) return { zone: 1, name: t("zonePower1"), color: "#9ca3af" };
+  if (pct < 0.76) return { zone: 2, name: t("zonePower2"), color: "#3b82f6" };
+  if (pct < 0.91) return { zone: 3, name: t("zonePower3"), color: "#10b981" };
+  if (pct < 1.06) return { zone: 4, name: t("zonePower4"), color: "#f59e0b" };
+  if (pct < 1.21) return { zone: 5, name: t("zonePower5"), color: "#f97316" };
+  if (pct < 1.51) return { zone: 6, name: t("zonePower6"), color: "#ef4444" };
+  return { zone: 7, name: t("zonePower7"), color: "#a855f7" };
 }

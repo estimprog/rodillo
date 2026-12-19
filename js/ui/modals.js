@@ -450,7 +450,7 @@ export function applyRouteSegmentSelection() {
       state.currentRouteIndex = 0;
       state.routeSegmentOffsetKm = segment.startKm;
       state.routeOriginalTotalKm = segment.originalTotalKm;
-      showToast(`Tramo activado: ${segment.segmentDistance.toFixed(1)} km (+${Math.round(segment.totalAscent)} m)`, "info");
+      showToast(t("routeSegmentActivated", { distance: segment.segmentDistance.toFixed(1), ascent: Math.round(segment.totalAscent) }), "info");
     }
   } else {
     // Full route

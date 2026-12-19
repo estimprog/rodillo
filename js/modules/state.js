@@ -47,6 +47,7 @@ export const state = {
   lastMovementTime: 0,
 
   timeInPowerZones: [0, 0, 0, 0, 0, 0],
+  timeInHrZones: [0, 0, 0, 0, 0],
 
   routePoints: [],
   routeElevations: [],

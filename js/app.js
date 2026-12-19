@@ -550,6 +550,7 @@ function enterWorkoutScreen() {
   updateVirtualGearVisibility();
   state.lastSlopeRampTime = 0;
   state.timeInPowerZones = [0, 0, 0, 0, 0, 0];
+  state.timeInHrZones = [0, 0, 0, 0, 0];
   state.isPaused = false;
   state.isAutoPaused = false;
   state.isSessionActive = false;
@@ -890,6 +891,7 @@ async function stopSessionFlow(options = {}) {
       avgHr,
       maxHr,
       timeInPowerZones: state.timeInPowerZones,
+      timeInHrZones: state.timeInHrZones,
       workoutAdherence: state.currentMode === "ERG" ? getWorkoutPowerAdherence(workoutPowerSamples) : null,
     });
 

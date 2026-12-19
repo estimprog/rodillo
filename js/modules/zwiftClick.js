@@ -102,40 +102,40 @@ export const ZWIFT_CLICK_BUTTON_LABELS = Object.freeze({
 
 // Catálogo de acciones disponibles para cualquier botón.
 export const ZWIFT_CLICK_ACTIONS = Object.freeze([
-  { id: "none", label: "Sin acción", group: "General" },
+  { id: "none", labelKey: "zwiftActionNone", groupKey: "zwiftGroupGeneral" },
 
-  { id: "gear_up", label: "Subir marcha", group: "Marchas" },
-  { id: "gear_down", label: "Bajar marcha", group: "Marchas" },
-  { id: "gear_up_continuous", label: "Subir marcha continuo", group: "Marchas" },
-  { id: "gear_down_continuous", label: "Bajar marcha continuo", group: "Marchas" },
+  { id: "gear_up", labelKey: "zwiftActionGearUp", groupKey: "zwiftGroupGears" },
+  { id: "gear_down", labelKey: "zwiftActionGearDown", groupKey: "zwiftGroupGears" },
+  { id: "gear_up_continuous", labelKey: "zwiftActionGearUpContinuous", groupKey: "zwiftGroupGears" },
+  { id: "gear_down_continuous", labelKey: "zwiftActionGearDownContinuous", groupKey: "zwiftGroupGears" },
 
-  { id: "pause", label: "Pausa / Reanudar", group: "Sesión" },
-  { id: "stop", label: "Finalizar sesión", group: "Sesión" },
-  { id: "fullscreen", label: "Pantalla completa", group: "Sesión" },
+  { id: "pause", labelKey: "zwiftActionPause", groupKey: "zwiftGroupSession" },
+  { id: "stop", labelKey: "zwiftActionStop", groupKey: "zwiftGroupSession" },
+  { id: "fullscreen", labelKey: "zwiftActionFullscreen", groupKey: "zwiftGroupSession" },
 
-  { id: "bias_up", label: "Bias ERG +5 W", group: "ERG" },
-  { id: "bias_down", label: "Bias ERG −5 W", group: "ERG" },
-  { id: "bias_reset", label: "Reset bias ERG", group: "ERG" },
+  { id: "bias_up", labelKey: "zwiftActionBiasUp", groupKey: "zwiftGroupErg" },
+  { id: "bias_down", labelKey: "zwiftActionBiasDown", groupKey: "zwiftGroupErg" },
+  { id: "bias_reset", labelKey: "zwiftActionBiasReset", groupKey: "zwiftGroupErg" },
 
-  { id: "toggle_elevation", label: "Panel elevación", group: "Paneles" },
-  { id: "toggle_upcoming", label: "Panel próximo perfil", group: "Paneles" },
-  { id: "toggle_progress", label: "Panel progreso ruta", group: "Paneles" },
-  { id: "cycle_layout", label: "Ciclar diseño", group: "Paneles" },
-  { id: "compact_panels", label: "Paneles compactos", group: "Paneles" },
+  { id: "toggle_elevation", labelKey: "zwiftActionToggleElevation", groupKey: "zwiftGroupPanels" },
+  { id: "toggle_upcoming", labelKey: "zwiftActionToggleUpcoming", groupKey: "zwiftGroupPanels" },
+  { id: "toggle_progress", labelKey: "zwiftActionToggleProgress", groupKey: "zwiftGroupPanels" },
+  { id: "cycle_layout", labelKey: "zwiftActionCycleLayout", groupKey: "zwiftGroupPanels" },
+  { id: "compact_panels", labelKey: "zwiftActionCompactPanels", groupKey: "zwiftGroupPanels" },
 
-  { id: "fpv_zoom_in", label: "Zoom FPV +", group: "Mapa" },
-  { id: "fpv_zoom_out", label: "Zoom FPV −", group: "Mapa" },
-  { id: "cycle_map_engine", label: "Cambiar mapa (2D / 3D / FPV)", group: "Mapa" },
-  { id: "toggle_orientation", label: "Orientación Norte / Ruta", group: "Mapa" },
-  { id: "nav_left", label: "Girar vista a la izquierda", group: "Mapa" },
-  { id: "nav_right", label: "Girar vista a la derecha", group: "Mapa" },
+  { id: "fpv_zoom_in", labelKey: "zwiftActionFpvZoomIn", groupKey: "zwiftGroupMap" },
+  { id: "fpv_zoom_out", labelKey: "zwiftActionFpvZoomOut", groupKey: "zwiftGroupMap" },
+  { id: "cycle_map_engine", labelKey: "zwiftActionCycleMapEngine", groupKey: "zwiftGroupMap" },
+  { id: "toggle_orientation", labelKey: "zwiftActionToggleOrientation", groupKey: "zwiftGroupMap" },
+  { id: "nav_left", labelKey: "zwiftActionNavLeft", groupKey: "zwiftGroupMap" },
+  { id: "nav_right", labelKey: "zwiftActionNavRight", groupKey: "zwiftGroupMap" },
 
-  { id: "radio_play_pause", label: "Radio: play / pausa", group: "Radio" },
-  { id: "radio_mute", label: "Radio: mute", group: "Radio" },
-  { id: "radio_next", label: "Radio: siguiente", group: "Radio" },
-  { id: "radio_prev", label: "Radio: anterior", group: "Radio" },
-  { id: "radio_volume_up", label: "Radio: volumen +", group: "Radio" },
-  { id: "radio_volume_down", label: "Radio: volumen −", group: "Radio" },
+  { id: "radio_play_pause", labelKey: "zwiftActionRadioPlayPause", groupKey: "zwiftGroupRadio" },
+  { id: "radio_mute", labelKey: "zwiftActionRadioMute", groupKey: "zwiftGroupRadio" },
+  { id: "radio_next", labelKey: "zwiftActionRadioNext", groupKey: "zwiftGroupRadio" },
+  { id: "radio_prev", labelKey: "zwiftActionRadioPrev", groupKey: "zwiftGroupRadio" },
+  { id: "radio_volume_up", labelKey: "zwiftActionRadioVolumeUp", groupKey: "zwiftGroupRadio" },
+  { id: "radio_volume_down", labelKey: "zwiftActionRadioVolumeDown", groupKey: "zwiftGroupRadio" },
 ]);
 
 const ACTION_IDS = new Set(ZWIFT_CLICK_ACTIONS.map((action) => action.id));
@@ -305,6 +305,10 @@ const connections = {
   RIGHT: createConnectionState(),
 };
 
+function sideLabel(side) {
+  return t(side === "LEFT" ? "sideLeft" : "sideRight");
+}
+
 // Bloqueo de conexiones concurrentes por lado (evita doble requestDevice/gatt.connect)
 const isConnecting = { LEFT: false, RIGHT: false };
 
@@ -355,9 +359,9 @@ function scheduleUnlockHint(side) {
     if (conn.status !== "CONECTADO") return;
     if (conn.buttonPressCount > 0 || conn.unlockHintShown) return;
     conn.unlockHintShown = true;
-    const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+    const sideName = sideLabel(side);
     showToast(
-      `Click ${sideName}: conectado pero sin pulsaciones. Si los botones no responden, abre Zwift/Rouvy una vez para desbloquearlo (ventana ~24 h).`,
+      t("zwiftUnlockHint", { side: sideName }),
       "warning",
       12000,
     );
@@ -581,13 +585,13 @@ const ACTION_HANDLERS = {
   },
 
   bias_up: ({ silent } = {}) => {
-    if (callWindow("adjustWorkoutBias", 5) && !silent) showToast("Bias +5 W", "info", 900);
+    if (callWindow("adjustWorkoutBias", 5) && !silent) showToast(t("zwiftBiasUp"), "info", 900);
   },
   bias_down: ({ silent } = {}) => {
-    if (callWindow("adjustWorkoutBias", -5) && !silent) showToast("Bias −5 W", "info", 900);
+    if (callWindow("adjustWorkoutBias", -5) && !silent) showToast(t("zwiftBiasDown"), "info", 900);
   },
   bias_reset: ({ silent } = {}) => {
-    if (callWindow("resetWorkoutBias") && !silent) showToast("Bias restablecido", "info", 900);
+    if (callWindow("resetWorkoutBias") && !silent) showToast(t("zwiftBiasReset"), "info", 900);
   },
 
   toggle_elevation: () => callWindow("toggleWorkoutPanel", "elevation"),
@@ -597,10 +601,10 @@ const ACTION_HANDLERS = {
   compact_panels: () => callWindow("toggleCompactWorkoutPanels"),
 
   fpv_zoom_in: ({ silent } = {}) => {
-    if (callWindow("changeFpvZoom", 1) && !silent) showToast("Zoom +", "info", 700);
+    if (callWindow("changeFpvZoom", 1) && !silent) showToast(t("zwiftZoomIn"), "info", 700);
   },
   fpv_zoom_out: ({ silent } = {}) => {
-    if (callWindow("changeFpvZoom", -1) && !silent) showToast("Zoom −", "info", 700);
+    if (callWindow("changeFpvZoom", -1) && !silent) showToast(t("zwiftZoomOut"), "info", 700);
   },
   cycle_map_engine: () => callWindow("cycleMapEngineFromZwift"),
   toggle_orientation: () => callWindow("toggleMapOrientation"),
@@ -608,22 +612,22 @@ const ACTION_HANDLERS = {
   nav_right: () => callWindow("rotateMapView", 15),
 
   radio_play_pause: () => {
-    if (callWindow("radioTogglePlay")) showToast("Radio: play / pausa", "info", 800);
+    if (callWindow("radioTogglePlay")) showToast(t("zwiftActionRadioPlayPause"), "info", 800);
   },
   radio_mute: () => {
-    if (callWindow("radioToggleMute")) showToast("Radio: mute", "info", 800);
+    if (callWindow("radioToggleMute")) showToast(t("zwiftActionRadioMute"), "info", 800);
   },
   radio_next: () => {
-    if (callWindow("radioNext")) showToast("Radio: siguiente", "info", 800);
+    if (callWindow("radioNext")) showToast(t("zwiftActionRadioNext"), "info", 800);
   },
   radio_prev: () => {
-    if (callWindow("radioPrev")) showToast("Radio: anterior", "info", 800);
+    if (callWindow("radioPrev")) showToast(t("zwiftActionRadioPrev"), "info", 800);
   },
   radio_volume_up: ({ silent } = {}) => {
-    if (callWindow("radioVolumeUp") && !silent) showToast("Volumen +", "info", 800);
+    if (callWindow("radioVolumeUp") && !silent) showToast(t("zwiftVolumeUp"), "info", 800);
   },
   radio_volume_down: ({ silent } = {}) => {
-    if (callWindow("radioVolumeDown") && !silent) showToast("Volumen −", "info", 800);
+    if (callWindow("radioVolumeDown") && !silent) showToast(t("zwiftVolumeDown"), "info", 800);
   },
 };
 
@@ -769,7 +773,7 @@ function handleButtonPress(side, button) {
 async function connect(side, knownDevice = null, opts = {}) {
   const { silent = false, isAutoReconnect = false } = opts;
   if (!navigator.bluetooth) {
-    showToast("Web Bluetooth no está disponible en este navegador.", "error");
+    showToast(t("zwiftWebBluetoothUnavailable"), "error");
     return false;
   }
   const conn = connections[side];
@@ -818,10 +822,10 @@ async function connect(side, knownDevice = null, opts = {}) {
     const otherSide = side === "LEFT" ? "RIGHT" : "LEFT";
     const other = connections[otherSide];
     if (other?.device?.id && device.id && other.device.id === device.id && other.status === "CONECTADO") {
-      const otherName = otherSide === "LEFT" ? "izquierdo" : "derecho";
-      const thisName = side === "LEFT" ? "izquierdo" : "derecho";
+      const otherName = sideLabel(otherSide);
+      const thisName = sideLabel(side);
       showToast(
-        `Has seleccionado el mismo mando que ya está conectado como ${otherName}. Elige el otro puck para el lado ${thisName}.`,
+        t("zwiftSamePuck", { other: otherName, this: thisName }),
         "warning",
         7000,
       );
@@ -860,8 +864,8 @@ async function connect(side, knownDevice = null, opts = {}) {
       updateBattery(side, null);
       window.syncZwiftClickHudStatus?.();
 
-      const sideName = side === "LEFT" ? "izquierdo" : "derecho";
-      showToast(`Zwift Click ${sideName} desconectado.`, "warning");
+      const sideName = sideLabel(side);
+      showToast(t("zwiftClickDisconnected", { side: sideName }), "warning");
       if (conn.userDisconnected) {
         conn.device = null;
       }
@@ -1063,8 +1067,7 @@ async function connect(side, knownDevice = null, opts = {}) {
 
         // Solicitamos al usuario que pulse un botón para identificar el mando.
         showToast(
-          "Pulsa un botón en el mando Zwift Click para identificarlo automáticamente.\n" +
-          "(Flechas = Izquierda, PLUS/A/B/Y/Z = Derecha)",
+          t("zwiftIdentifyPrompt"),
           "info",
           10000,
         );
@@ -1074,9 +1077,9 @@ async function connect(side, knownDevice = null, opts = {}) {
     updateStatus(side, "CONECTADO");
     scheduleUnlockHint(side);
     conn.autoReconnectAttempts = 0;
-    const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+    const sideName = sideLabel(side);
     if (!silent) {
-      showToast(`Zwift Click ${sideName} conectado: ${device.name || "dispositivo"}`, "success");
+      showToast(t("zwiftClickConnected", { side: sideName, device: device.name || t("zwiftDeviceFallback") }), "success");
     } else {
       debugLog(`[ZwiftClick] ${side} reconectado silenciosamente`);
     }
@@ -1090,11 +1093,11 @@ async function connect(side, knownDevice = null, opts = {}) {
     stopAllHolds();
     updateStatus(side, "DESCONECTADO");
     window.syncZwiftClickHudStatus?.();
-    const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+    const sideName = sideLabel(side);
     if (error && error.name === "NotFoundError" && String(error.message||"").includes("cancelled")) {
-      if (!silent) showToast(`Conexión cancelada para Zwift Click ${sideName}.`, "info");
+      if (!silent) showToast(t("zwiftConnectionCancelled", { side: sideName }), "info");
     } else {
-      if (!silent) showToast(`No se pudo conectar Zwift Click ${sideName}: ${error?.message || error}`, "error");
+      if (!silent) showToast(t("zwiftConnectionFailed", { side: sideName, error: error?.message || error }), "error");
     }
     return false;
   } finally {
@@ -1145,8 +1148,8 @@ function disconnect(side) {
   conn.pressedSince = new Map();
   updateStatus(side, "DESCONECTADO");
   updateBattery(side, null);
-  const sideName = side === "LEFT" ? "izquierdo" : "derecho";
-  showToast(`Zwift Click ${sideName} desconectado.`, "info");
+  const sideName = sideLabel(side);
+  showToast(t("zwiftClickDisconnected", { side: sideName }), "info");
   window.syncZwiftClickHudStatus?.();
 }
 
@@ -1194,7 +1197,7 @@ function updateBattery(side, percent) {
     el.style.color = "";
     return;
   }
-  el.textContent = `Batería: ${Math.round(value)}%`;
+  el.textContent = t("zwiftBatteryLabel", { percent: Math.round(value) });
   el.style.color =
     value <= LOW_BATTERY_CRITICAL_PERCENT
       ? "#ef4444"
@@ -1208,15 +1211,15 @@ function notifyLowBattery(side, percent) {
   if (!conn) return;
   const value = Number(percent);
   if (!Number.isFinite(value)) return;
-  const sideName = side === "LEFT" ? "izquierdo" : "derecho";
+  const sideName = sideLabel(side);
 
   if (value <= LOW_BATTERY_CRITICAL_PERCENT) {
     if (conn.batteryWarned5) return;
     conn.batteryWarned5 = true;
     conn.batteryWarned10 = true;
     showNotice(
-      `Batería crítica en el Click ${sideName}: ${Math.round(value)}%. Cámbiale la pila ya para no quedarte sin cambios.`,
-      "Aceptar",
+      t("zwiftBatteryCritical", { side: sideName, percent: Math.round(value) }),
+      t("acceptBtn"),
       "danger",
     );
     return;
@@ -1225,8 +1228,8 @@ function notifyLowBattery(side, percent) {
   if (value <= LOW_BATTERY_WARN_PERCENT && !conn.batteryWarned10) {
     conn.batteryWarned10 = true;
     showNotice(
-      `Batería baja en el Click ${sideName}: ${Math.round(value)}%. Cámbiale la pila antes de la próxima sesión.`,
-      "Aceptar",
+      t("zwiftBatteryLow", { side: sideName, percent: Math.round(value) }),
+      t("acceptBtn"),
       "warning",
     );
   }
@@ -1340,3 +1343,4 @@ export function initZwiftClick() {
 
 // Exportar para uso en sensorConnections.js (HUD de sesión)
 export const zwiftClickConnections = connections;
+ns = connections;

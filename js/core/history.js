@@ -17,6 +17,10 @@ import {
   formatActiveDuration,
 } from './sessionMetrics.js';
 import { t, getLanguage, subscribeLanguageChange } from './i18n.js';
+import {
+  createHeartRateZoneBuckets,
+  getHeartRateZoneIndex,
+} from './hrZones.js';
 
 // ──────────────────────────────────────────────
 // Helpers internos
@@ -483,6 +487,13 @@ export async function openHistoricalSessionSummary(id, returnScreen = 'history')
       timeInPowerZones[zone]++;
     });
 
+    const maxHrForZones = Number(state.currentUser?.maxHeartRate) || 190;
+    const timeInHrZones = createHeartRateZoneBuckets();
+    telemetry.forEach((point) => {
+      const zone = getHeartRateZoneIndex(point.heartRate, maxHrForZones);
+      if (zone >= 0) timeInHrZones[zone]++;
+    });
+
     state.lastSavedSessionId = id;
     state.summaryReturnScreen = returnScreen;
 
@@ -493,6 +504,7 @@ export async function openHistoricalSessionSummary(id, returnScreen = 'history')
         calories: Number.isFinite(Number(session.calories)) ? Number(session.calories) : Math.round(avgPower * (activeDurationSeconds / 3600) * 3.6),
         kilojoules: Number.isFinite(Number(session.kilojoules)) ? Number(session.kilojoules) : Math.round(avgPower * (activeDurationSeconds / 1000)),
         avgPower, maxPower, avgSpeed, maxSpeed, avgHr, maxHr, timeInPowerZones,
+        timeInHrZones,
       });
     }
     if (window._navigateTo) window._navigateTo('summary');

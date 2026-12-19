@@ -305,7 +305,7 @@ export async function loadRouteCardData(card, route) {
         if (window._navigateTo) window._navigateTo('connections');
       } catch (err) {
         console.error('Error cargando ruta:', err);
-        showToast('No se pudo cargar la ruta. Comprueba el archivo.', 'error');
+        showToast(t('routeLoadCheckFile'), 'error');
         selectBtn.disabled = false;
         selectBtn.textContent = 'Usar';
       }
@@ -346,7 +346,7 @@ export async function loadRouteCardData(card, route) {
         }
       } catch (err) {
         console.error('Error preparando tramo de ruta:', err);
-        showToast('No se pudo cargar la ruta.', 'error');
+        showToast(t('toast.routeLoadFailed'), 'error');
       } finally {
         trimBtn.disabled = false;
         trimBtn.textContent = t("segmentBtn");
@@ -365,7 +365,7 @@ export async function loadRouteCardData(card, route) {
         await renderRouteLibrary();
       } catch (err) {
         console.error('Error eliminando ruta:', err);
-        showToast('No se pudo eliminar la ruta.', 'error');
+        showToast(t('routeDeleteFailed'), 'error');
       }
     });
   }

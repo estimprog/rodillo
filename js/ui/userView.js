@@ -5,7 +5,7 @@ import { hideModal } from "../modules/ui.js";
 import { showToast, showConfirm } from "../modules/toast.js";
 import { loadDashboardHeader } from "./dashboard.js";
 import { isAvatarDataUrl, processAvatarImage } from "../utils/imageUtils.js";
-import { getLanguage, setLanguage } from "../core/i18n.js";
+import { getLanguage, setLanguage, t } from "../core/i18n.js";
 import { clearVisitSessionFlag } from "../modules/visitCounter.js";
 
 let _navigateTo = null;
@@ -101,7 +101,7 @@ function initAvatarUploadControls() {
         if (removeBtn) removeBtn.style.display = "inline-flex";
       } catch (err) {
         console.error("Error al procesar avatar:", err);
-        showToast(err.message || "Error al procesar la imagen.", "error");
+        showToast(err.message || t("imageProcessError"), "error");
       }
     });
   }
@@ -128,7 +128,7 @@ function initAvatarUploadControls() {
         if (removeBtn) removeBtn.style.display = "inline-flex";
       } catch (err) {
         console.error("Error al procesar avatar:", err);
-        showToast(err.message || "Error al procesar la imagen.", "error");
+        showToast(err.message || t("imageProcessError"), "error");
       }
     });
   }
@@ -242,7 +242,7 @@ export async function deleteProfileFromSelectScreen(id, name) {
     try {
       await DbManager.deleteUser(id);
       await loadProfilesGrid();
-      showToast(`Perfil ${name} eliminado.`, "info");
+      showToast(t("profileDeleted", { name }), "info");
     } catch (e) {
       console.error("Error al eliminar perfil:", e);
       showToast(t("toast.profileDeleteError"), "error");
@@ -408,7 +408,7 @@ export async function handleImportUserSubmit() {
     selectUser(user);
   } catch (err) {
     console.error(err);
-    showToast("Formato JSON no válido.", "error");
+    showToast(t("jsonFormatInvalid"), "error");
   }
 }
 
@@ -458,10 +458,10 @@ export function handleExportProfile() {
   navigator.clipboard
     .writeText(jsonStr)
     .then(() => {
-      showToast("¡Código de Perfil copiado al portapapeles! Pégalo en otro dispositivo para importarlo.", "success");
+      showToast(t("profileCodeCopied"), "success");
     })
     .catch(() => {
-      showToast("Código de perfil copiado al portapapeles.", "success");
+      showToast(t("profileCodeCopiedShort"), "success");
       try { navigator.clipboard.writeText(jsonStr); } catch (e) {}
     });
 }

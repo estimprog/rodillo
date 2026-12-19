@@ -1,5 +1,7 @@
 /* charts.js - ApexCharts Configuration and Realtime Updates for RodilloInt */
 
+import { t } from "./core/i18n.js";
+
 let _apexCharts = null;
 
 // ApexCharts solo se descarga cuando hay que dibujar una gráfica.
@@ -10,7 +12,7 @@ async function loadApexCharts() {
 
 let realtimeChart = null;
 let elevationChart = null;
-let zonesChart = null;
+const zonesCharts = new Map();
 let upcomingChart = null;
 
 let realtimeData = {
@@ -468,21 +470,45 @@ export function setElevationCursor(distanceKm, totalDistanceKm) {
   );
 }
 
+const POWER_ZONE_META = [
+  { labelKey: "zonePower1", color: "#6b7280" },
+  { labelKey: "zonePower2", color: "#3b82f6" },
+  { labelKey: "zonePower3", color: "#10b981" },
+  { labelKey: "zonePower4", color: "#f59e0b" },
+  { labelKey: "zonePower5", color: "#f97316" },
+  { labelKey: "zonePower6", color: "#ef4444" },
+];
+
+const HR_ZONE_META = [
+  { labelKey: "zoneHr1", color: "#6b7280" },
+  { labelKey: "zoneHr2", color: "#3b82f6" },
+  { labelKey: "zoneHr3", color: "#10b981" },
+  { labelKey: "zoneHr4", color: "#f59e0b" },
+  { labelKey: "zoneHr5", color: "#ef4444" },
+];
+
 /**
- * Initializes the summary bar chart showing training stress in power zones
+ * Draws a horizontal bar chart with the minutes spent in each zone.
+ * Reuses the same container by destroying the previous chart instance.
  */
-async function initZonesChart(containerId, timeInZonesSec) {
+async function initZoneBarChart(containerId, timeInZonesSec, zoneMeta) {
   const ApexCharts = await loadApexCharts().catch(() => null);
   if (!ApexCharts) return;
+
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const meta = Array.isArray(zoneMeta) && zoneMeta.length ? zoneMeta : POWER_ZONE_META;
+  const seconds = Array.isArray(timeInZonesSec) ? timeInZonesSec : [];
   // Map seconds into minutes
-  const zonesMin = timeInZonesSec.map((sec) =>
-    parseFloat((sec / 60.0).toFixed(1)),
+  const zonesMin = meta.map((_, index) =>
+    parseFloat(((Number(seconds[index]) || 0) / 60.0).toFixed(1)),
   );
 
   const options = {
     series: [
       {
-        name: "Minutos",
+        name: t("summaryChartMinutes"),
         data: zonesMin,
       },
     ],
@@ -500,25 +526,11 @@ async function initZonesChart(containerId, timeInZonesSec) {
         borderRadius: 4,
       },
     },
-    colors: [
-      "#6b7280", // Z1 - Recuperación (Gray)
-      "#3b82f6", // Z2 - Resistencia (Blue)
-      "#10b981", // Z3 - Tempo (Green)
-      "#f59e0b", // Z4 - Umbral (Orange)
-      "#f97316", // Z5 - VO2 Max (Dark Orange)
-      "#ef4444", // Z6 - Anaeróbico (Red)
-    ],
+    colors: meta.map((zone) => zone.color),
     theme: { mode: "dark" },
     grid: { show: false },
     xaxis: {
-      categories: [
-        "Z1 - Recuperación",
-        "Z2 - Resistencia",
-        "Z3 - Tempo",
-        "Z4 - Umbral",
-        "Z5 - VO2 Max",
-        "Z6+ - Anaeróbico",
-      ],
+      categories: meta.map((zone) => t(zone.labelKey)),
       labels: {
         style: { colors: "#9ca3af", fontFamily: "Inter" },
         formatter: (val) => `${val} min`,
@@ -539,16 +551,38 @@ async function initZonesChart(containerId, timeInZonesSec) {
     legend: { show: false },
     tooltip: {
       theme: "dark",
-      y: { formatter: (val) => `${val} minutos` },
+      y: { formatter: (val) => `${val} ${t("summaryMinutesUnit")}` },
     },
   };
 
-  const container = document.getElementById(containerId);
-  if (container) {
-    container.innerHTML = "";
-    zonesChart = new ApexCharts(container, options);
-    zonesChart.render();
+  const previous = zonesCharts.get(containerId);
+  if (previous) {
+    zonesCharts.delete(containerId);
+    try {
+      await previous.destroy();
+    } catch (error) {
+      console.warn("No se pudo destruir la gráfica de zonas anterior:", error);
+    }
   }
+
+  container.innerHTML = "";
+  const chart = new ApexCharts(container, options);
+  zonesCharts.set(containerId, chart);
+  chart.render();
+}
+
+/**
+ * Initializes the summary bar chart showing minutes in power zones.
+ */
+async function initZonesChart(containerId, timeInZonesSec) {
+  return initZoneBarChart(containerId, timeInZonesSec, POWER_ZONE_META);
+}
+
+/**
+ * Initializes the summary bar chart showing minutes in heart rate zones.
+ */
+async function initHrZonesChart(containerId, timeInZonesSec) {
+  return initZoneBarChart(containerId, timeInZonesSec, HR_ZONE_META);
 }
 
 let manualPowerChart = null;
@@ -725,6 +759,7 @@ export const ChartsManager = {
   initElevationChart,
   setElevationCursor,
   initZonesChart,
+  initHrZonesChart,
   initUpcomingChart,
   updateUpcomingChart,
   initManualTrainingCharts,
