@@ -33,3 +33,24 @@ test("la app arranca sin errores de JavaScript", async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test("los anuncios solo se empujan cuando su pantalla está visible", async ({ page }) => {
+  // Sin el script de AdSense, adsbygoogle es un array normal y podemos
+  // comprobar de forma determinista cuándo intenta empujarse cada unidad.
+  await page.route("**/adsbygoogle.js*", (route) => route.abort());
+  await page.goto("/rodillo/");
+  await expect(page.locator("#screen-dashboard")).toBeAttached();
+
+  const pushed = (id) => page.locator(`#${id}`).getAttribute("data-ad-pushed");
+
+  expect(await pushed("ad-dashboard-banner")).toBeNull();
+  expect(await pushed("ad-history-banner")).toBeNull();
+
+  await page.evaluate(() => window._navigateTo?.("history"));
+  await expect.poll(() => pushed("ad-history-banner")).toBe("true");
+  expect(await pushed("ad-dashboard-banner")).toBeNull();
+
+  await page.evaluate(() => window._navigateTo?.("dashboard"));
+  await expect.poll(() => pushed("ad-dashboard-banner")).toBe("true");
+  expect(await pushed("ad-history-banner")).toBe("true");
+});
