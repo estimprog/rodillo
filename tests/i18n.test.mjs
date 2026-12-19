@@ -13,6 +13,14 @@ import {
   t,
 } from "../js/core/i18n.js";
 
+// El idioma detectado depende del entorno (en CI navigator.language es "en-US"
+// y en local puede ser "es-ES"). Fijamos un entorno sin idioma para que los
+// tests de detección y fallback sean deterministas.
+Object.defineProperty(globalThis, "navigator", {
+  value: {},
+  configurable: true,
+});
+
 test("los idiomas soportados iniciales son español, inglés, francés y portugués, con español como default", () => {
   assert.deepEqual([...SUPPORTED_LANGUAGES].sort(), ["en", "es", "fr", "pt"]);
   assert.equal(DEFAULT_LANGUAGE, "es");
