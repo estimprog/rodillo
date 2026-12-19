@@ -1343,4 +1343,3 @@ export function initZwiftClick() {
 
 // Exportar para uso en sensorConnections.js (HUD de sesión)
 export const zwiftClickConnections = connections;
-ns = connections;
