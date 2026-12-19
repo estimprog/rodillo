@@ -7,6 +7,10 @@ dist/
 .playwright-mcp/
 mobile-user-select.png
 
+# Playwright test artifacts
+test-results/
+playwright-report/
+
 # Capturas locales de sesión (no forman parte de la app)
 /session_*.png
 
