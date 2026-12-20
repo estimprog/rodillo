@@ -946,6 +946,7 @@ const fr = {
   historyCompare: "Comparer",
   historyComparing: "✓ Comparaison",
   historyDeleteSessionAria: "Supprimer la séance",
+  historyMoreActionsAria: "Plus d'actions",
   historyCompareLimit: "Vous pouvez comparer deux séances au maximum.",
   historyPeriodSessions: "Séances",
   historySessionsOfDay: "Séances du {{date}}",

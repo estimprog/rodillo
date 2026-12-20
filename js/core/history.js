@@ -48,6 +48,17 @@ function calculateNormalizedPowerFromValues(values) {
   return Math.pow(avgPowers4, 0.25);
 }
 
+function historyMenuIcon(paths) {
+  return `<svg class="history-more-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+}
+
+const HISTORY_MENU_ICONS = {
+  rename: historyMenuIcon('<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>'),
+  csv: historyMenuIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>'),
+  fit: historyMenuIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/>'),
+  delete: historyMenuIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>'),
+};
+
 // ──────────────────────────────────────────────
 // Calendario (estado local)
 // ──────────────────────────────────────────────
@@ -56,6 +67,18 @@ let calendarCurrentMonth = new Date(new Date().getFullYear(), new Date().getMont
 let selectedCalendarDate = formatDateKey(new Date());
 let calendarSessions = [];
 let selectedComparisonIds = [];
+
+function closeAllHistoryMenus() {
+  document.querySelectorAll('.history-more.open').forEach((wrapper) => {
+    wrapper.classList.remove('open');
+    wrapper.querySelector('.history-more-btn')?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+document.addEventListener('click', closeAllHistoryMenus);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeAllHistoryMenus();
+});
 
 const SESSION_COMPARISON_METRICS = [
   { key: 'totalDistance', labelKey: 'statDistance', unit: ' km', decimals: 2 },
@@ -262,10 +285,15 @@ export async function loadHistoryList() {
             ${s.endTime
               ? `<button class="btn btn-secondary history-compare-session" data-session-id="${s.id}" aria-pressed="${isSelectedForComparison}">${isSelectedForComparison ? t('historyComparing') : t('historyCompare')}</button>`
               : ''}
-            ${s.gpxPath ? `<button class="btn btn-dark history-rename-route" id="btn-rename-${s.id}">${t('renameBtn')}</button>` : ''}
-            <button class="btn btn-secondary" id="btn-export-csv-${s.id}">CSV</button>
-            <button class="btn btn-primary history-export-fit" id="btn-export-fit-${s.id}">FIT</button>
-            <button class="btn btn-danger history-delete-session" id="btn-del-${s.id}" aria-label="${t('historyDeleteSessionAria')}">×</button>
+            <div class="history-more">
+              <button class="btn btn-dark history-more-btn" id="btn-more-${s.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${t('historyMoreActionsAria')}">⋯</button>
+              <div class="history-more-menu" role="menu" aria-labelledby="btn-more-${s.id}">
+                ${s.gpxPath ? `<button class="history-more-item" role="menuitem" id="btn-rename-${s.id}">${HISTORY_MENU_ICONS.rename}${t('renameBtn')}</button>` : ''}
+                <button class="history-more-item" role="menuitem" id="btn-export-csv-${s.id}">${HISTORY_MENU_ICONS.csv}${t('exportCsv')}</button>
+                <button class="history-more-item" role="menuitem" id="btn-export-fit-${s.id}">${HISTORY_MENU_ICONS.fit}${t('exportFit')}</button>
+                <button class="history-more-item danger" role="menuitem" id="btn-del-${s.id}" aria-label="${t('historyDeleteSessionAria')}">${HISTORY_MENU_ICONS.delete}${t('deleteBtn')}</button>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -292,6 +320,22 @@ export async function loadHistoryList() {
       if (renameButton) {
         renameButton.onclick = (e) => { e.stopPropagation(); renameHistoryRoute(s.id); };
       }
+      const moreWrapper = card.querySelector('.history-more');
+      const moreButton = card.querySelector('.history-more-btn');
+      const moreMenu = card.querySelector('.history-more-menu');
+      moreButton.onclick = (e) => {
+        e.stopPropagation();
+        const willOpen = !moreWrapper.classList.contains('open');
+        closeAllHistoryMenus();
+        if (willOpen) {
+          moreWrapper.classList.add('open');
+          moreButton.setAttribute('aria-expanded', 'true');
+        }
+      };
+      moreMenu.onclick = (e) => {
+        e.stopPropagation();
+        closeAllHistoryMenus();
+      };
       const compareButton = card.querySelector('.history-compare-session');
       if (compareButton) {
         compareButton.onclick = (event) => {

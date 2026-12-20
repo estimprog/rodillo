@@ -946,6 +946,7 @@ const es = {
   historyCompare: "Comparar",
   historyComparing: "✓ Comparando",
   historyDeleteSessionAria: "Eliminar sesión",
+  historyMoreActionsAria: "Más acciones",
   historyCompareLimit: "Puedes comparar hasta dos sesiones a la vez.",
   historyPeriodSessions: "Sesiones",
   historySessionsOfDay: "Sesiones del {{date}}",
