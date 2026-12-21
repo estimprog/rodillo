@@ -42,6 +42,8 @@ let _podcastIndex = -1;
 let _radioFavs = [];
 let _podcastFavs = [];
 let _showOnlyFavs = false;
+let _explorerLoadToken = 0;
+let _activeGenre = "";
 
 function emit(event, payload = {}) {
   const cbs = _listeners.get(event);
@@ -57,6 +59,11 @@ function setState(patch) {
   _state.loading = !!patch.loading;
   _state.error = patch.error ?? null;
   emit("state", { ..._state, sourceUrl: _sourceUrl.current, volume: _volume, title: _currentTitle });
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.playbackState = _state.playing ? "playing" : (_state.paused ? "paused" : "none");
+    } catch (e) { /* noop */ }
+  }
 }
 
 function isHttpsUrl(url) {
@@ -64,6 +71,8 @@ function isHttpsUrl(url) {
 }
 
 const FAV_KEY = "rodilloint_audio_favorites";
+const VOLUME_KEY = "rodilloint_audio_volume";
+const LAST_RADIO_KEY = "rodilloint_audio_last_radio";
 
 function loadFavorites() {
   try {
@@ -96,6 +105,33 @@ function togglePodcastFav(ep) {
   if (idx >= 0) _podcastFavs.splice(idx, 1);
   else _podcastFavs.push(ep);
   saveFavorites();
+}
+
+function saveLastRadio(station) {
+  try { localStorage.setItem(LAST_RADIO_KEY, JSON.stringify(station)); } catch (e) { /* noop */ }
+  refreshResumeButton();
+}
+
+function getLastRadio() {
+  try {
+    const raw = localStorage.getItem(LAST_RADIO_KEY);
+    const st = raw ? JSON.parse(raw) : null;
+    return (st && typeof st === "object") ? st : null;
+  } catch (e) { return null; }
+}
+
+function refreshResumeButton() {
+  const btn = document.getElementById("audio-explorer-resume");
+  if (!btn) return;
+  const last = getLastRadio();
+  const usable = last && isHttpsUrl(last.url_resolved || last.url);
+  btn.style.display = usable ? "" : "none";
+  if (usable) {
+    const label = last.name || "Radio";
+    btn.textContent = `▶ ${label}`;
+    btn.title = tr("audioPlay");
+    btn.setAttribute("aria-label", `${tr("audioPlay")}: ${label}`);
+  }
 }
 
 function play() {
@@ -184,6 +220,7 @@ function setVolume(volume) {
   const v = Math.max(0, Math.min(1, Number(volume) || 0));
   _volume = v;
   audio.volume = v;
+  try { localStorage.setItem(VOLUME_KEY, String(v)); } catch (e) { /* noop */ }
   setState({ ..._state, volume: v });
   return v;
 }
@@ -199,6 +236,43 @@ function setWidgetTitle(title) {
   if (el) el.title = _currentTitle;
 }
 
+// --- Media Session: metadatos y mandos multimedia del sistema ---
+
+function setMediaSessionMetadata({ title, artist, artwork }) {
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+  try {
+    const art = (Array.isArray(artwork) ? artwork : [])
+      .filter((a) => a && isHttpsUrl(a.src));
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: title || "",
+      artist: artist || "RodilloInt",
+      album: "RodilloInt",
+      artwork: art,
+    });
+  } catch (e) { /* noop */ }
+}
+
+function setupMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  const handlers = {
+    play: () => resume(),
+    pause: () => pause(),
+    previoustrack: () => stepCurrent(-1),
+    nexttrack: () => stepCurrent(1),
+  };
+  for (const [action, fn] of Object.entries(handlers)) {
+    try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) { /* acción no soportada */ }
+  }
+}
+
+function clearMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.playbackState = "none";
+  } catch (e) { /* noop */ }
+}
+
 function on(event, cb) {
   if (typeof cb !== "function") return () => {};
   if (!(_listeners.has(event))) _listeners.set(event, new Set());
@@ -210,6 +284,7 @@ function on(event, cb) {
 function destroy() {
   try { audio.pause(); } catch (e) { /* noop */ }
   destroyHls();
+  clearMediaSession();
   _listeners.clear();
   _sourceUrl.current = null;
   _state.playing = false;
@@ -320,8 +395,16 @@ function tryAutoAdvance() {
 export function initAudioPlayer() {
   try {
     loadFavorites();
+    try {
+      const rawVol = localStorage.getItem(VOLUME_KEY);
+      if (rawVol !== null) {
+        const v = Number(rawVol);
+        if (Number.isFinite(v)) _volume = Math.max(0, Math.min(1, v));
+      }
+    } catch (e) { /* noop */ }
     audio.preload = "none";
     audio.volume = _volume;
+    setupMediaSession();
     audio.addEventListener("timeupdate", () => emit("timeupdate", { time: audio.currentTime }));
     audio.addEventListener("ended", () => {
       const advanced = tryAutoAdvance();
@@ -382,7 +465,10 @@ export function initAudioPlayer() {
 
   const searchBtn = document.getElementById("audio-explorer-search-btn");
   const searchInput = document.getElementById("audio-explorer-search-input");
+  let searchTimer = null;
   const doSearch = () => {
+    clearTimeout(searchTimer);
+    searchTimer = null;
     const q = (searchInput?.value || "").trim();
     if (_currentTab === "radio") loadRadioExplorer(q);
     else loadPodcastsExplorer(q);
@@ -391,6 +477,12 @@ export function initAudioPlayer() {
   if (searchInput) {
     searchInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); doSearch(); }
+    });
+    // Búsqueda en vivo mientras se escribe, con un pequeño retardo para no
+    // lanzar una petición por cada tecla.
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(doSearch, 350);
     });
   }
 
@@ -404,6 +496,43 @@ export function initAudioPlayer() {
       if (_currentTab === "radio") loadRadioExplorer(q);
       else loadPodcastsExplorer(q);
     });
+  }
+
+  const resumeBtn = document.getElementById("audio-explorer-resume");
+  refreshResumeButton();
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", async () => {
+      const last = getLastRadio();
+      if (!last) return;
+      await playRadio(last);
+      closeExplorer();
+    });
+  }
+
+  // Chips de género (solo pestaña Radio): filtran por tag de Radio Browser.
+  const genresRow = document.getElementById("audio-explorer-genres");
+  if (genresRow) {
+    const GENRES = ["pop", "rock", "jazz", "dance", "news", "classical", "electronic", "chillout"];
+    genresRow.replaceChildren();
+    for (const g of GENRES) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "audio-explorer-genre";
+      chip.textContent = g.charAt(0).toUpperCase() + g.slice(1);
+      chip.setAttribute("data-audio-genre", g);
+      chip.addEventListener("click", () => {
+        _activeGenre = _activeGenre === g ? "" : g;
+        genresRow.querySelectorAll(".audio-explorer-genre").forEach((x) => {
+          x.classList.toggle("active", x.getAttribute("data-audio-genre") === _activeGenre);
+        });
+        if (_showOnlyFavs) {
+          _showOnlyFavs = false;
+          favFilterBtn?.classList.remove("active");
+        }
+        if (_currentTab === "radio") loadRadioExplorer((searchInput?.value || "").trim());
+      });
+      genresRow.appendChild(chip);
+    }
   }
 
   // Listener de estado → aviso en widget si un stream falla + icono play/pause
@@ -441,6 +570,9 @@ export function openExplorer(tab = "radio") {
   document.querySelectorAll(".audio-explorer-tab").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-audio-tab") === _currentTab);
   });
+  const genresRow = document.getElementById("audio-explorer-genres");
+  if (genresRow) genresRow.style.display = _currentTab === "radio" ? "" : "none";
+  refreshResumeButton();
   if (_currentTab === "radio") loadRadioExplorer();
   else loadPodcastsExplorer();
 }
@@ -485,6 +617,7 @@ function renderRadioItem(body, s) {
 }
 
 export async function loadRadioExplorer(query = "") {
+  const token = ++_explorerLoadToken;
   const body = document.getElementById("audio-explorer-content");
   if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingStations")}</p>`;
   try {
@@ -492,11 +625,15 @@ export async function loadRadioExplorer(query = "") {
     const q = (query || "").trim();
     if (_showOnlyFavs) {
       stations = [..._radioFavs];
+    } else if (q || _activeGenre) {
+      const params = ["is_https=true", "hidebroken=true", "order=clickcount", "reverse=true", "limit=50"];
+      if (q) params.push(`name=${encodeURIComponent(q)}`);
+      if (_activeGenre) params.push(`tag=${encodeURIComponent(_activeGenre)}`);
+      stations = await searchRadios(params.join("&"));
     } else {
-      stations = q
-        ? await searchRadios(`is_https=true&hidebroken=true&name=${encodeURIComponent(q)}&order=clickcount&limit=50`)
-        : await searchTopRadios("ES", 50);
+      stations = await searchTopRadios("ES", 50);
     }
+    if (token !== _explorerLoadToken) return; // otra búsqueda más reciente ya está en curso
     _radioStations = stations.filter((s) => s && s.url_resolved && isHttpsUrl(s.url_resolved));
     _radioIndex = -1;
     if (body) {
@@ -515,6 +652,7 @@ export async function loadRadioExplorer(query = "") {
     }
     return stations;
   } catch (e) {
+    if (token !== _explorerLoadToken) return;
     if (body) {
       const p = document.createElement("p");
       p.className = "audio-explorer-status";
@@ -525,6 +663,7 @@ export async function loadRadioExplorer(query = "") {
 }
 
 export async function loadPodcastsExplorer(query = "ciclismo") {
+  const token = ++_explorerLoadToken;
   const body = document.getElementById("audio-explorer-content");
   if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingPodcasts")}</p>`;
   try {
@@ -534,6 +673,7 @@ export async function loadPodcastsExplorer(query = "ciclismo") {
     } else {
       episodes = await searchPodcasts((query || "ciclismo").trim() || "ciclismo");
     }
+    if (token !== _explorerLoadToken) return; // otra búsqueda más reciente ya está en curso
     _podcastEpisodes = episodes;
     _podcastIndex = -1;
     if (body) {
@@ -593,6 +733,7 @@ export async function loadPodcastsExplorer(query = "ciclismo") {
     }
     return episodes;
   } catch (e) {
+    if (token !== _explorerLoadToken) return;
     if (body) {
       const p = document.createElement("p");
       p.className = "audio-explorer-status";
@@ -819,6 +960,12 @@ export async function playRadio(station) {
   fetch(`${RADIO_PRIMARY}/json/url/${station.stationuuid}`, { method: "GET" }).catch(() => {});
   const url = station.url_resolved || station.url;
   setWidgetTitle(station.name || "Radio");
+  saveLastRadio(station);
+  setMediaSessionMetadata({
+    title: station.name || "Radio",
+    artist: [station.country, station.codec].filter(Boolean).join(" · ") || "Radio",
+    artwork: station.favicon ? [{ src: station.favicon }] : [],
+  });
   const isHls = station.hls === 1 || isHlsUrl(url);
   _wantPlay = true;
   const ok = await setSource(url, isHls);
@@ -863,6 +1010,11 @@ function formatDuration(ms) {
 export async function playPodcastEpisode(episode) {
   if (!episode || !episode.audioUrl) { setState({ error: "invalid-source" }); return false; }
   setWidgetTitle(episode.episode || episode.podcast || "Podcast");
+  setMediaSessionMetadata({
+    title: episode.episode || episode.podcast || "Podcast",
+    artist: episode.podcast || "Podcast",
+    artwork: episode.art ? [{ src: episode.art }] : [],
+  });
   _wantPlay = true;
   const ok = await setSource(episode.audioUrl, isHlsUrl(episode.audioUrl));
   if (ok && !isHlsUrl(episode.audioUrl)) play();
