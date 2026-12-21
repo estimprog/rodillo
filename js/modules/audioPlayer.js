@@ -7,6 +7,7 @@
  */
 
 import { t as tr } from "../core/i18n.js";
+import { state } from "./state.js";
 
 const audio = new Audio();
 
@@ -39,11 +40,30 @@ let _currentTab = "radio";
 let _radioIndex = -1;
 let _podcastIndex = -1;
 
+const RADIO_PAGE_SIZE = 50;
+let _radioQuery = "";
+let _radioOffset = 0;
+let _radioHasMore = false;
+
 let _radioFavs = [];
 let _podcastFavs = [];
 let _showOnlyFavs = false;
 let _explorerLoadToken = 0;
 let _activeGenre = "";
+let _currentRadioKey = "";
+let _explorerAbort = null;
+
+function radioKey(station) {
+  return station ? (station.stationuuid || station.url_resolved || station.url || "") : "";
+}
+
+function startExplorerRequest() {
+  if (_explorerAbort) {
+    try { _explorerAbort.abort(); } catch (e) { /* noop */ }
+  }
+  _explorerAbort = new AbortController();
+  return _explorerAbort.signal;
+}
 
 function emit(event, payload = {}) {
   const cbs = _listeners.get(event);
@@ -70,13 +90,59 @@ function isHttpsUrl(url) {
   try { return typeof url === "string" && url.trim().toLowerCase().startsWith("https://"); } catch { return false; }
 }
 
+const FETCH_TIMEOUT_MS = 12000;
+
+// fetch con timeout y posibilidad de cancelarlo desde fuera (p. ej. al teclear otra búsqueda).
+async function fetchWithTimeout(url, { signal, timeoutMs = FETCH_TIMEOUT_MS, ...init } = {}) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  const onAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  }
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (timedOut) throw new Error("timeout");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener("abort", onAbort);
+  }
+}
+
 const FAV_KEY = "rodilloint_audio_favorites";
+const FAV_KEY_PREFIX = "rodilloint_audio_favorites_";
+const FAV_MIGRATED_KEY = "rodilloint_audio_favorites_migrated";
 const VOLUME_KEY = "rodilloint_audio_volume";
 const LAST_RADIO_KEY = "rodilloint_audio_last_radio";
 
-function loadFavorites() {
+let _favsUserKey = null;
+
+// Cada cuenta guarda sus favoritos bajo su uuid (estable entre dispositivos),
+// igual que el resto de ajustes por usuario. Sin cuenta activa se usa la clave
+// global de siempre.
+function favStorageKey() {
+  const user = state.currentUser;
+  const userKey = user?.uuid || (user?.id != null ? String(user.id) : "");
+  return userKey ? `${FAV_KEY_PREFIX}${userKey}` : FAV_KEY;
+}
+
+function loadFavorites(force = false) {
+  const key = favStorageKey();
+  if (!force && key === _favsUserKey) return;
+  _favsUserKey = key;
+  _radioFavs = [];
+  _podcastFavs = [];
   try {
-    const raw = localStorage.getItem(FAV_KEY);
+    let raw = localStorage.getItem(key);
+    // Migra los favoritos antiguos (globales) al primer usuario que los lea.
+    if (!raw && key !== FAV_KEY && !localStorage.getItem(FAV_MIGRATED_KEY)) {
+      raw = localStorage.getItem(FAV_KEY);
+      if (raw) localStorage.setItem(FAV_MIGRATED_KEY, "1");
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       _radioFavs = Array.isArray(parsed?.radios) && parsed.radios.every((x) => typeof x === "object" && x !== null)
@@ -88,8 +154,10 @@ function loadFavorites() {
 }
 
 function saveFavorites() {
+  const key = favStorageKey();
+  _favsUserKey = key;
   try {
-    localStorage.setItem(FAV_KEY, JSON.stringify({ radios: _radioFavs, podcasts: _podcastFavs }));
+    localStorage.setItem(key, JSON.stringify({ radios: _radioFavs, podcasts: _podcastFavs }));
   } catch (e) { /* noop */ }
 }
 
@@ -454,6 +522,14 @@ export function initAudioPlayer() {
   if (explorerClose) {
     explorerClose.addEventListener("click", () => closeExplorer());
   }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const modal = document.getElementById("modal-audio-explorer");
+    if (modal && modal.classList.contains("active")) {
+      e.preventDefault();
+      closeExplorer();
+    }
+  });
 
   // Tabs del explorador
   for (const tab of ["radio", "podcasts"]) {
@@ -562,6 +638,7 @@ export function initAudioPlayer() {
 }
 
 export function openExplorer(tab = "radio") {
+  loadFavorites();
   _currentTab = (tab === "podcasts") ? "podcasts" : "radio";
   const modal = document.getElementById("modal-audio-explorer");
   if (!modal) return;
@@ -573,25 +650,41 @@ export function openExplorer(tab = "radio") {
   const genresRow = document.getElementById("audio-explorer-genres");
   if (genresRow) genresRow.style.display = _currentTab === "radio" ? "" : "none";
   refreshResumeButton();
-  if (_currentTab === "radio") loadRadioExplorer();
-  else loadPodcastsExplorer();
+  const searchInput = document.getElementById("audio-explorer-search-input");
+  if (searchInput) searchInput.focus({ preventScroll: true });
+  const q = (searchInput?.value || "").trim();
+  if (_currentTab === "radio") loadRadioExplorer(q);
+  else loadPodcastsExplorer(q);
 }
 
-function renderRadioItem(body, s) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "audio-explorer-item";
-  btn.setAttribute("data-audio-type", "radio");
-  btn.setAttribute("data-audio-uuid", s.stationuuid || "");
+function radioAvatar(s) {
+  const fallback = () => {
+    const ph = document.createElement("span");
+    ph.className = "audio-explorer-item-img audio-explorer-item-img-fallback";
+    ph.setAttribute("aria-hidden", "true");
+    ph.textContent = (s.name || "").trim().charAt(0).toUpperCase() || "📻";
+    return ph;
+  };
   if (s.favicon) {
     const img = document.createElement("img");
     img.src = s.favicon;
     img.alt = "";
     img.className = "audio-explorer-item-img";
     img.loading = "lazy";
-    img.onerror = () => { img.style.display = "none"; };
-    btn.appendChild(img);
+    img.onerror = () => { img.replaceWith(fallback()); };
+    return img;
   }
+  return fallback();
+}
+
+function renderRadioItem(body, s) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "audio-explorer-item";
+  if (radioKey(s) && radioKey(s) === _currentRadioKey) btn.classList.add("playing");
+  btn.setAttribute("data-audio-type", "radio");
+  btn.setAttribute("data-audio-uuid", s.stationuuid || "");
+  btn.appendChild(radioAvatar(s));
   const info = document.createElement("div");
   info.className = "audio-explorer-item-info";
   const t = document.createElement("span"); t.className = "audio-explorer-item-title"; t.textContent = s.name || "Radio";
@@ -616,44 +709,125 @@ function renderRadioItem(body, s) {
   body.appendChild(btn);
 }
 
+function radioSearchParams(q, offset) {
+  const params = [
+    "is_https=true",
+    "hidebroken=true",
+    "order=clickcount",
+    "reverse=true",
+    `limit=${RADIO_PAGE_SIZE}`,
+    `offset=${offset}`,
+  ];
+  if (q) params.push(`name=${encodeURIComponent(q)}`);
+  if (_activeGenre) params.push(`tag=${encodeURIComponent(_activeGenre)}`);
+  return params.join("&");
+}
+
+function appendLoadMoreButton(body) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "audio-load-more";
+  btn.className = "audio-explorer-more";
+  btn.textContent = tr("audioLoadMore");
+  btn.addEventListener("click", () => loadMoreRadios());
+  body.appendChild(btn);
+}
+
+function renderRadioList(body, { scrollToPlaying = false } = {}) {
+  body.innerHTML = "";
+  if (_radioStations.length === 0) {
+    body.innerHTML = `<p class="audio-explorer-status">${tr("audioNoStations")}</p>`;
+    return;
+  }
+  if (_showOnlyFavs) {
+    const favHeader = document.createElement("p");
+    favHeader.className = "audio-explorer-status";
+    favHeader.textContent = tr("audioFavorites");
+    body.appendChild(favHeader);
+  }
+  for (const s of _radioStations) renderRadioItem(body, s);
+  if (_radioHasMore && !_showOnlyFavs) appendLoadMoreButton(body);
+  if (scrollToPlaying) {
+    const playingEl = body.querySelector(".audio-explorer-item.playing");
+    if (playingEl) playingEl.scrollIntoView({ block: "nearest" });
+  }
+}
+
+async function loadMoreRadios() {
+  if (!_radioHasMore) return;
+  const body = document.getElementById("audio-explorer-content");
+  const btn = document.getElementById("audio-load-more");
+  if (btn) { btn.disabled = true; btn.textContent = tr("audioLoadingStations"); }
+  const token = _explorerLoadToken;
+  const signal = _explorerAbort ? _explorerAbort.signal : undefined;
+  try {
+    const stations = await searchRadios(radioSearchParams(_radioQuery, _radioOffset), signal);
+    if (token !== _explorerLoadToken) return; // una búsqueda nueva ha tomado el control
+    _radioOffset += stations.length;
+    _radioHasMore = stations.length >= RADIO_PAGE_SIZE;
+    const seen = new Set(_radioStations.map((s) => radioKey(s)));
+    const fresh = stations
+      .filter((s) => s && s.url_resolved && isHttpsUrl(s.url_resolved))
+      .filter((s) => {
+        const key = radioKey(s);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    _radioStations.push(...fresh);
+    if (body) {
+      btn?.remove();
+      for (const s of fresh) renderRadioItem(body, s);
+      if (_radioHasMore) appendLoadMoreButton(body);
+    }
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = tr("audioLoadMore"); }
+  }
+}
+
 export async function loadRadioExplorer(query = "") {
   const token = ++_explorerLoadToken;
+  const signal = startExplorerRequest();
   const body = document.getElementById("audio-explorer-content");
-  if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingStations")}</p>`;
+  if (body) {
+    // Si ya hay resultados visibles, no los borramos: solo atenuamos la lista
+    // para evitar el parpadeo en cada búsqueda mientras se escribe.
+    if (body.childElementCount === 0) {
+      body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingStations")}</p>`;
+    } else {
+      body.classList.add("loading");
+    }
+    body.setAttribute("aria-busy", "true");
+  }
   try {
     let stations;
     const q = (query || "").trim();
+    _radioQuery = q;
     if (_showOnlyFavs) {
       stations = [..._radioFavs];
     } else if (q || _activeGenre) {
-      const params = ["is_https=true", "hidebroken=true", "order=clickcount", "reverse=true", "limit=50"];
-      if (q) params.push(`name=${encodeURIComponent(q)}`);
-      if (_activeGenre) params.push(`tag=${encodeURIComponent(_activeGenre)}`);
-      stations = await searchRadios(params.join("&"));
+      stations = await searchRadios(radioSearchParams(q, 0), signal);
     } else {
-      stations = await searchTopRadios("ES", 50);
+      stations = await searchTopRadios("ES", RADIO_PAGE_SIZE, signal);
     }
     if (token !== _explorerLoadToken) return; // otra búsqueda más reciente ya está en curso
+    if (body) {
+      body.classList.remove("loading");
+      body.removeAttribute("aria-busy");
+    }
     _radioStations = stations.filter((s) => s && s.url_resolved && isHttpsUrl(s.url_resolved));
     _radioIndex = -1;
+    _radioOffset = stations.length;
+    _radioHasMore = !_showOnlyFavs && !!(q || _activeGenre) && stations.length >= RADIO_PAGE_SIZE;
     if (body) {
-      body.innerHTML = "";
-      if (_radioStations.length === 0) {
-        body.innerHTML = `<p class="audio-explorer-status">${tr("audioNoStations")}</p>`;
-      } else {
-        if (_showOnlyFavs) {
-          const favHeader = document.createElement("p");
-          favHeader.className = "audio-explorer-status";
-          favHeader.textContent = tr("audioFavorites");
-          body.appendChild(favHeader);
-        }
-        for (const s of _radioStations) renderRadioItem(body, s);
-      }
+      renderRadioList(body, { scrollToPlaying: !q && !_activeGenre && !_showOnlyFavs });
     }
     return stations;
   } catch (e) {
     if (token !== _explorerLoadToken) return;
     if (body) {
+      body.classList.remove("loading");
+      body.removeAttribute("aria-busy");
       const p = document.createElement("p");
       p.className = "audio-explorer-status";
       p.textContent = tr("audioStationsError", { error: e?.message || tr("unknownLabel") });
@@ -664,16 +838,28 @@ export async function loadRadioExplorer(query = "") {
 
 export async function loadPodcastsExplorer(query = "ciclismo") {
   const token = ++_explorerLoadToken;
+  const signal = startExplorerRequest();
   const body = document.getElementById("audio-explorer-content");
-  if (body) body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingPodcasts")}</p>`;
+  if (body) {
+    if (body.childElementCount === 0) {
+      body.innerHTML = `<p class="audio-explorer-status">${tr("audioLoadingPodcasts")}</p>`;
+    } else {
+      body.classList.add("loading");
+    }
+    body.setAttribute("aria-busy", "true");
+  }
   try {
     let episodes;
     if (_showOnlyFavs) {
       episodes = [..._podcastFavs];
     } else {
-      episodes = await searchPodcasts((query || "ciclismo").trim() || "ciclismo");
+      episodes = await searchPodcasts((query || "ciclismo").trim() || "ciclismo", 20, signal);
     }
     if (token !== _explorerLoadToken) return; // otra búsqueda más reciente ya está en curso
+    if (body) {
+      body.classList.remove("loading");
+      body.removeAttribute("aria-busy");
+    }
     _podcastEpisodes = episodes;
     _podcastIndex = -1;
     if (body) {
@@ -735,6 +921,8 @@ export async function loadPodcastsExplorer(query = "ciclismo") {
   } catch (e) {
     if (token !== _explorerLoadToken) return;
     if (body) {
+      body.classList.remove("loading");
+      body.removeAttribute("aria-busy");
       const p = document.createElement("p");
       p.className = "audio-explorer-status";
       p.textContent = tr("audioPodcastsError", { error: e?.message || tr("unknownLabel") });
@@ -765,6 +953,7 @@ export function closeExplorer() {
 }
 
 async function playFirstAvailable() {
+  loadFavorites();
   // 1) Si hay favoritas, la primera reproducible.
   const favIdx = _radioFavs.findIndex((s) => s && isHttpsUrl(s.url_resolved || s.url));
   if (favIdx >= 0) {
@@ -911,8 +1100,45 @@ function restoreWidget() {
 
 const RADIO_PRIMARY = "https://de1.api.radio-browser.info";
 const RADIO_FALLBACK = "https://at1.api.radio-browser.info";
+const TOP_CACHE_KEY = "rodilloint_audio_top_cache";
+const TOP_CACHE_TTL_MS = 10 * 60 * 1000;
 
-export async function searchTopRadios(countryCode = "ES", limit = 50) {
+function slimStation(s) {
+  return {
+    stationuuid: s.stationuuid,
+    name: s.name,
+    url: s.url,
+    url_resolved: s.url_resolved,
+    country: s.country,
+    language: s.language,
+    codec: s.codec,
+    favicon: s.favicon,
+    hls: s.hls,
+  };
+}
+
+function readTopCache(cacheKey) {
+  try {
+    const raw = localStorage.getItem(cacheKey);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (entry && Array.isArray(entry.stations) && Date.now() - entry.ts < TOP_CACHE_TTL_MS) {
+      return entry.stations;
+    }
+  } catch (e) { /* noop */ }
+  return null;
+}
+
+function writeTopCache(cacheKey, stations) {
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), stations: stations.map(slimStation) }));
+  } catch (e) { /* noop */ }
+}
+
+export async function searchTopRadios(countryCode = "ES", limit = 50, signal) {
+  const cacheKey = `${TOP_CACHE_KEY}_${countryCode}_${limit}`;
+  const cached = readTopCache(cacheKey);
+  if (cached) return cached;
   const params = `limit=${limit}&countrycode=${countryCode}&hidebroken=true`;
   const urls = [
     `${RADIO_PRIMARY}/json/stations/topclick?${params}`,
@@ -921,20 +1147,24 @@ export async function searchTopRadios(countryCode = "ES", limit = 50) {
   let lastError = null;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { method: "GET" });
+      const res = await fetchWithTimeout(url, { signal, method: "GET" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const stations = Array.isArray(data) ? data : [];
       const usable = stations
         .filter((s) => s && s.url_resolved && isHttpsUrl(s.url_resolved))
         .map((s) => ({ ...s, url: s.url_resolved || s.url }));
+      writeTopCache(cacheKey, usable);
       return usable;
-    } catch (e) { lastError = e; }
+    } catch (e) {
+      lastError = e;
+      if (signal?.aborted) throw e;
+    }
   }
   throw lastError || new Error("No se pudo cargar el top de radios.");
 }
 
-export async function searchRadios(params = "is_https=true&hidebroken=true&order=clickcount&reverse=true&limit=30") {
+export async function searchRadios(params = "is_https=true&hidebroken=true&order=clickcount&reverse=true&limit=30", signal) {
   const urls = [
     `${RADIO_PRIMARY}/json/stations/search?${params}`,
     `${RADIO_FALLBACK}/json/stations/search?${params}`,
@@ -942,7 +1172,7 @@ export async function searchRadios(params = "is_https=true&hidebroken=true&order
   let lastError = null;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { method: "GET" });
+      const res = await fetchWithTimeout(url, { signal, method: "GET" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const stations = Array.isArray(data) ? data : [];
@@ -950,7 +1180,10 @@ export async function searchRadios(params = "is_https=true&hidebroken=true&order
         .filter((s) => s && s.url_resolved && isHttpsUrl(s.url_resolved))
         .map((s) => ({ ...s, url: s.url_resolved || s.url }));
       return usable;
-    } catch (e) { lastError = e; }
+    } catch (e) {
+      lastError = e;
+      if (signal?.aborted) throw e;
+    }
   }
   throw lastError || new Error("No se pudo cargar la lista de radios.");
 }
@@ -959,6 +1192,7 @@ export async function playRadio(station) {
   // Click tracking: fire-and-forget para no perder el gesto de usuario
   fetch(`${RADIO_PRIMARY}/json/url/${station.stationuuid}`, { method: "GET" }).catch(() => {});
   const url = station.url_resolved || station.url;
+  _currentRadioKey = radioKey(station);
   setWidgetTitle(station.name || "Radio");
   saveLastRadio(station);
   setMediaSessionMetadata({
@@ -973,10 +1207,10 @@ export async function playRadio(station) {
   return ok;
 }
 
-export async function searchPodcasts(query = "fitness", limit = 20) {
+export async function searchPodcasts(query = "fitness", limit = 20, signal) {
   const term = encodeURIComponent(query);
   const url = `https://itunes.apple.com/search?term=${term}&entity=podcastEpisode&limit=${limit}&country=es`;
-  const res = await fetch(url, { method: "GET" });
+  const res = await fetchWithTimeout(url, { signal, method: "GET" });
   if (!res.ok) throw new Error(`iTunes HTTP ${res.status}`);
   const data = await res.json();
   const results = Array.isArray(data?.results) ? data.results : [];
@@ -1009,6 +1243,7 @@ function formatDuration(ms) {
 
 export async function playPodcastEpisode(episode) {
   if (!episode || !episode.audioUrl) { setState({ error: "invalid-source" }); return false; }
+  _currentRadioKey = "";
   setWidgetTitle(episode.episode || episode.podcast || "Podcast");
   setMediaSessionMetadata({
     title: episode.episode || episode.podcast || "Podcast",

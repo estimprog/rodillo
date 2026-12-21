@@ -826,6 +826,7 @@ const pt = {
   audioPlay: "Reproduzir",
   audioLoadingStations: "Carregando estações...",
   audioNoStations: "Nenhuma estação encontrada.",
+  audioLoadMore: "Carregar mais estações",
   audioFavorites: "⭐ Favoritos",
   audioStationsError: "Erro ao carregar estações: {{error}}",
   audioLoadingPodcasts: "Carregando podcasts...",

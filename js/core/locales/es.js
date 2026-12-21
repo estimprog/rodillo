@@ -827,6 +827,7 @@ const es = {
   audioPlay: "Reproducir",
   audioLoadingStations: "Cargando emisoras...",
   audioNoStations: "No se encontraron emisoras.",
+  audioLoadMore: "Cargar más emisoras",
   audioFavorites: "⭐ Favoritos",
   audioStationsError: "Error al cargar emisoras: {{error}}",
   audioLoadingPodcasts: "Cargando podcasts...",

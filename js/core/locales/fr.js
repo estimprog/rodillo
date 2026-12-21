@@ -827,6 +827,7 @@ const fr = {
   audioPlay: "Lire",
   audioLoadingStations: "Chargement des stations...",
   audioNoStations: "Aucune station trouvée.",
+  audioLoadMore: "Charger plus de stations",
   audioFavorites: "⭐ Favoris",
   audioStationsError: "Erreur lors du chargement des stations : {{error}}",
   audioLoadingPodcasts: "Chargement des podcasts...",

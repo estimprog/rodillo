@@ -827,6 +827,7 @@ const en = {
   audioPlay: "Play",
   audioLoadingStations: "Loading stations...",
   audioNoStations: "No stations found.",
+  audioLoadMore: "Load more stations",
   audioFavorites: "⭐ Favorites",
   audioStationsError: "Error loading stations: {{error}}",
   audioLoadingPodcasts: "Loading podcasts...",
