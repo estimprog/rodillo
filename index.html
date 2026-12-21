@@ -8,7 +8,7 @@
         />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://www.googletagmanager.com https://accounts.google.com https://*.googleapis.com https://pagead2.googlesyndication.com https://ep2.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://api.maptiler.com https://*.maptiler.com; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://*.googleapis.com https://*.google.com https://*.google-analytics.com https://abacus.jasoncameron.dev https://api.maptiler.com https://*.maptiler.com https://api.allorigins.win https://de1.api.radio-browser.info https://at1.api.radio-browser.info https://rss2json.com https://realtime.ably.io https://rest.ably.io https://*.ably.io https://*.ably.com https://*.ably.net https://*.ably-realtime.com wss://realtime.ably.io wss://*.ably.io wss://*.ably.com wss://*.ably.net https://rodillo-ably-auth.vercel.app https://ep1.adtrafficquality.google https://*.adtrafficquality.google https://pagead2.googlesyndication.com https://internet-up.ably-realtime.com; media-src 'self' https: data: blob:; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google https://*.adtrafficquality.google"
+            content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://www.googletagmanager.com https://accounts.google.com https://*.googleapis.com https://pagead2.googlesyndication.com https://ep2.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://api.maptiler.com https://*.maptiler.com; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://*.googleapis.com https://*.google.com https://*.google-analytics.com https://abacus.jasoncameron.dev https://api.maptiler.com https://*.maptiler.com https://api.allorigins.win https://de1.api.radio-browser.info https://at1.api.radio-browser.info https://rss2json.com https://itunes.apple.com https://realtime.ably.io https://rest.ably.io https://*.ably.io https://*.ably.com https://*.ably.net https://*.ably-realtime.com wss://realtime.ably.io wss://*.ably.io wss://*.ably.com wss://*.ably.net https://rodillo-ably-auth.vercel.app https://ep1.adtrafficquality.google https://*.adtrafficquality.google https://pagead2.googlesyndication.com https://internet-up.ably-realtime.com; media-src 'self' https: data: blob:; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google https://*.adtrafficquality.google"
         />
         <title>RodilloInt - Training Lab</title>
         <meta
@@ -52,8 +52,8 @@
             src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9502487507498967"
             crossorigin="anonymous"
         ></script>
-      <script type="module" crossorigin src="/rodillo/assets/index-BQkNQ3nu.js"></script>
-      <link rel="stylesheet" crossorigin href="/rodillo/assets/index-yX3q4wgl.css">
+      <script type="module" crossorigin src="/rodillo/assets/index-DuEwBqCW.js"></script>
+      <link rel="stylesheet" crossorigin href="/rodillo/assets/index-D2WdeNx7.css">
     </head>
     <body>
         <!-- Overlay de carga global (acceso Google / backup Drive) -->
@@ -2367,11 +2367,13 @@
                     </div>
                     <div class="audio-explorer-filterbar">
                         <button type="button" id="audio-explorer-fav-filter" class="audio-explorer-fav-filter">⭐ Solo favoritos</button>
+                        <button type="button" id="audio-explorer-resume" class="audio-explorer-fav-filter" style="display: none;"></button>
                     </div>
                     <div class="audio-explorer-search">
                         <input id="audio-explorer-search-input" type="search" placeholder="Buscar..." aria-label="Buscar emisoras o podcasts" />
                         <button id="audio-explorer-search-btn" type="button" class="audio-explorer-search-btn">Buscar</button>
                     </div>
+                    <div id="audio-explorer-genres" class="audio-explorer-genres"></div>
                     <div id="audio-explorer-content" class="audio-explorer-body">
                         <p>Busqueda de emisoras y podcasts... <b>Próximamente</b></p>
                     </div>
