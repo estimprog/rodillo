@@ -82,7 +82,7 @@
         <!-- 1. SCREEN: USER SELECTION -->
         <div id="screen-user-select" class="screen active">
             <div class="user-select-layout">
-                <img src="icons/icon-192.png" alt="RodilloInt" class="app-icon app-icon-start" />
+                <img src="icons/icon-192.png" alt="RodilloInt" class="app-icon app-icon-start" width="48" height="48" />
                 <h1 class="logo-title" id="app-title">RODILLO INTERACTIVO CICLISMO</h1>
                 <p class="logo-subtitle">TRAINING LAB</p>
                 <p id="start-info-line" class="start-info-line" style="display:none; color: var(--text-secondary); text-align: center; max-width: 520px; margin: 8px auto 0; font-size: 14px; line-height: 1.4;">
@@ -123,7 +123,7 @@
                     <button class="btn btn-dark" id="btn-open-info-start">
                         ℹ️ Información
                     </button>
-                    <select id="user-language-select" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white; min-width: 140px;">
+                    <select id="user-language-select" aria-label="Idioma de la interfaz" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white; min-width: 140px;">
                         <option value="es">Español</option>
                         <option value="en">English</option>
                         <option value="fr">Français</option>
@@ -141,7 +141,7 @@
         <div id="screen-dashboard" class="screen">
             <div class="dashboard-header glass-card">
                 <div class="dashboard-header-left-group">
-                    <img src="icons/icon-192.png" alt="Rodillo" class="app-icon app-icon-dashboard" /><span class="app-title">Rodillo</span>
+                    <img src="icons/icon-192.png" alt="Rodillo" class="app-icon app-icon-dashboard" width="42" height="42" /><span class="app-title">Rodillo</span>
                     <div class="active-profile-info" id="active-profile-header" style="cursor: pointer;">
                         <div class="avatar-small" style="background: var(--accent-green); color: #ffffff;">G</div>
                         <button id="btn-open-user-profile-trigger" style="display:none"></button>
@@ -152,7 +152,7 @@
                                 id="dashboard-user-name"
                                 >gf</span
                             >
-                            <button id="google-sync-indicator" title="Google Drive" style="font-size: 1rem; opacity: 0.9; margin-left: 6px; background: none; border: none; cursor: pointer; padding: 0;">☁️</button>
+                            <button id="google-sync-indicator" title="Google Drive" style="font-size: 1rem; opacity: 0.9; margin-left: 6px; background: none; border: none; cursor: pointer; padding: 0; color: var(--text-primary);">☁️</button>
                         </div>
                     </div>
                 </div>
@@ -1258,7 +1258,7 @@
                         </div>
                         <p class="help-fineprint">
                             Consultas de privacidad:
-                            <a href="mailto:estimprog@gmail.com">estimprog@gmail.com</a>
+                            <a href="mailto:estimprog@gmail.com" aria-label="Escribir a estimprog@gmail.com por consultas de privacidad">estimprog@gmail.com</a>
                         </p>
                     </div>
                 </details>
@@ -1784,7 +1784,7 @@
                                 <button class="panel-toggle" id="btn-close-remote-room" title="Cerrar mando móvil">×</button>
                             </div>
                             <div class="panel-content">
-                                <img id="remote-room-qr" alt="Código QR para abrir el mando móvil" />
+                                <img id="remote-room-qr" alt="Código QR para abrir el mando móvil" width="180" height="180" />
                                 <div class="remote-room-id" id="remote-room-id">Sala: --</div>
                                 <small id="remote-room-status">Ably: conectando...</small>
                             </div>
@@ -2298,6 +2298,7 @@
                             type="range"
                             class="sim-slider"
                             id="sim-power-slider"
+                            aria-label="Pedaleo virtual: potencia"
                             min="50"
                             max="600"
                             value="150"
@@ -2313,6 +2314,7 @@
                             type="range"
                             class="sim-slider"
                             id="sim-cadence-slider"
+                            aria-label="Pedaleo virtual: cadencia"
                             min="40"
                             max="130"
                             value="85"
@@ -2328,6 +2330,7 @@
                             type="range"
                             class="sim-slider"
                             id="sim-hr-slider"
+                            aria-label="Ritmo cardíaco ficticio"
                             min="60"
                             max="190"
                             value="120"
@@ -2343,6 +2346,7 @@
                         <input
                             type="range"
                             id="realism-slider-session"
+                            aria-label="Factor de realismo de la pendiente"
                             min="30"
                             max="150"
                             value="100"
@@ -3506,7 +3510,7 @@
             <!-- Idioma de la aplicación -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border); border-radius: 8px;">
               <div>
-                <div id="setting-language-label" style="font-size: 12px; color: white;">Idioma</div>
+                <label for="setting-language" id="setting-language-label" style="font-size: 12px; color: white;">Idioma</label>
                 <div id="setting-language-desc" style="font-size: 11px; color: #8b949e; margin-top: 2px;">Interfaz de la aplicación.</div>
               </div>
               <select id="setting-language" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white; min-width: 140px;">
@@ -3529,7 +3533,7 @@
                 <label id="setting-pinganillo-label" style="font-size: 12px; color: white;">Pinganillo</label>
               </div>
               <div style="display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0;">
-                <label id="setting-voice-label" style="font-size: 12px; color: white;">Voz de Pinganillo</label>
+                <label id="setting-voice-label" for="sett-pinganillo-voice" style="font-size: 12px; color: white;">Voz de Pinganillo</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
                   <select id="sett-pinganillo-voice" style="flex: 1; width: 100%; padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white;"></select>
                   <button id="sett-pinganillo-play" type="button" aria-label="Probar voz" title="Reproducir una prueba de voz" style="min-width: 40px; padding: 6px; display: flex; align-items: center; justify-content: center;">▶</button>
@@ -3538,7 +3542,7 @@
             </div>
             <div style="display: flex; gap: 10px;">
               <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
-                <label style="font-size: 0.9rem; opacity: 0.8;">Mapa por defecto:</label>
+                <label for="setting-map-type" style="font-size: 0.9rem; opacity: 0.8;">Mapa por defecto:</label>
                 <select id="setting-map-type" style="padding: 8px; border-radius: 6px; background: #1f2937; border: 1px solid #374151; color: white;">
                   <option value="leaflet">Leaflet (2D)</option>
                   <option value="maplibre">MapLibre (3D)</option>
@@ -3564,11 +3568,11 @@
               </select>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <label style="font-size: 0.9rem; opacity: 0.8;">Tamaño de fuente HUD:</label>
+              <label for="setting-font-scale" style="font-size: 0.9rem; opacity: 0.8;">Tamaño de fuente HUD:</label>
               <input type="range" id="setting-font-scale" min="0.8" max="1.5" step="0.1" style="width: 100%;">
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <label style="font-size: 0.9rem; opacity: 0.8;">Factor de Realismo (<span id="realism-val-display">100</span>%):</label>
+              <label for="setting-realism" style="font-size: 0.9rem; opacity: 0.8;">Factor de Realismo (<span id="realism-val-display">100</span>%):</label>
               <input type="range" id="setting-realism" min="10" max="150" step="5" style="width: 100%; cursor: pointer;">
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -3716,7 +3720,7 @@
           <div class="modal-footer" style="margin-top: 24px; display: flex; justify-content: flex-end;">
             <button id="btn-settings-help" class="btn btn-dark" style="margin-right: auto; padding: 10px 16px; border-radius: 8px;">ℹ️ Información</button>
             <button id="btn-settings-privacy" class="btn btn-dark" style="padding: 10px 16px; border-radius: 8px;">🔒 Privacidad</button>
-            <button id="btn-save-settings" class="btn btn-primary" style="padding: 10px 24px; border-radius: 8px; background: #10b981; border: none; color: white; font-weight: 600; cursor: pointer;">Guardar Cambios</button>
+            <button id="btn-save-settings" class="btn btn-primary" style="padding: 10px 24px; border-radius: 8px; background: #047857; border: none; color: white; font-weight: 600; cursor: pointer;">Guardar Cambios</button>
           </div>
         </div>
       </div>
@@ -3815,7 +3819,7 @@
             </p>
             <h3>Condiciones básicas y reporte de fallos</h3>
             <p>
-              El uso es voluntario y bajo el criterio de cada persona. El aviso de seguridad ayuda a informar, pero no elimina derechos ni sustituye las obligaciones legales aplicables. Si detectas un fallo, deja de usar la función afectada y comunícalo a <a href="mailto:estimprog@gmail.com?subject=Incidencia%20en%20RodilloInt">estimprog@gmail.com</a>, indicando los pasos para reproducirlo y el navegador/dispositivo. No incluyas datos personales o de salud innecesarios.
+              El uso es voluntario y bajo el criterio de cada persona. El aviso de seguridad ayuda a informar, pero no elimina derechos ni sustituye las obligaciones legales aplicables. Si detectas un fallo, deja de usar la función afectada y comunícalo a <a href="mailto:estimprog@gmail.com?subject=Incidencia%20en%20RodilloInt" aria-label="Escribir a estimprog@gmail.com para reportar una incidencia">estimprog@gmail.com</a>, indicando los pasos para reproducirlo y el navegador/dispositivo. No incluyas datos personales o de salud innecesarios.
             </p>
             <label class="privacy-analytics-choice" for="privacy-analytics-consent">
               <input id="privacy-analytics-consent" type="checkbox">
@@ -3826,7 +3830,7 @@
               <span>Permitir anuncios personalizados (Google AdSense).</span>
             </label>
             <p class="privacy-footnote">
-              Puedes cambiar esta elección en cualquier momento desde <strong>Información o Ajustes → Privacidad</strong>. La app necesita almacenamiento local para guardar perfiles y sesiones; si retiras el consentimiento analítico, se detienen futuras mediciones, aunque el navegador puede conservar cookies ya creadas por terceros. Para consultas sobre privacidad: <a href="mailto:estimprog@gmail.com">estimprog@gmail.com</a>. Consulta también la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.
+              Puedes cambiar esta elección en cualquier momento desde <strong>Información o Ajustes → Privacidad</strong>. La app necesita almacenamiento local para guardar perfiles y sesiones; si retiras el consentimiento analítico, se detienen futuras mediciones, aunque el navegador puede conservar cookies ya creadas por terceros. Para consultas sobre privacidad: <a href="mailto:estimprog@gmail.com" aria-label="Escribir a estimprog@gmail.com sobre privacidad">estimprog@gmail.com</a>. Consulta también la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.
             </p>
           </div>
           <footer class="privacy-actions">
@@ -3858,7 +3862,7 @@
               El entrenamiento es voluntario y queda a tu criterio. Este aviso informa de las precauciones, pero no supone una renuncia a derechos ni una exención de responsabilidad.
             </p>
             <p class="privacy-footnote">
-              ¿Has encontrado un problema? Escríbenos a <a href="mailto:estimprog@gmail.com?subject=Incidencia%20en%20RodilloInt">estimprog@gmail.com</a>. Describe cómo reproducirlo y tu navegador/dispositivo; evita enviar datos personales o de salud innecesarios.
+              ¿Has encontrado un problema? Escríbenos a <a href="mailto:estimprog@gmail.com?subject=Incidencia%20en%20RodilloInt" aria-label="Escribir a estimprog@gmail.com para reportar un problema">estimprog@gmail.com</a>. Describe cómo reproducirlo y tu navegador/dispositivo; evita enviar datos personales o de salud innecesarios.
             </p>
             <label class="privacy-analytics-choice session-safety-choice" for="session-safety-acknowledgement">
               <input id="session-safety-acknowledgement" type="checkbox">
@@ -3917,8 +3921,8 @@
   <footer class="dev-footer" style="text-align:center; padding: 1.5rem 0; border-top: 1px solid var(--glass-border); background: var(--bg-secondary);">
     <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">
       <a id="footer-apps-link" href="https://estimprog.github.io/web-personal/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: none;">🔗 Ver todas las apps de estimprog</a>
-      · <a href="terminos.html" target="_blank" rel="noopener" style="color: var(--text-muted); text-decoration: none;">Condiciones del servicio</a>
-      · <a href="privacidad.html" target="_blank" rel="noopener" style="color: var(--text-muted); text-decoration: none;">Privacidad</a>
+      · <a href="terminos.html" target="_blank" rel="noopener" style="color: var(--text-secondary); text-decoration: none;">Condiciones del servicio</a>
+      · <a href="privacidad.html" target="_blank" rel="noopener" style="color: var(--text-secondary); text-decoration: none;">Privacidad</a>
     </p>
   </footer>
     </body>
